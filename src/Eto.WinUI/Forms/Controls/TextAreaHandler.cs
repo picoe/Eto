@@ -25,9 +25,16 @@ public class TextAreaHandler : WinUIControl<muc.TextBox, TextArea, TextArea.ICal
 	}
 	public string Text
 	{
-		get => NormalizeText(Control.Text);
+		get
+		{
+			FlushAppend();
+			return NormalizeText(Control.Text);
+		}
 		set
 		{
+			// replaces anything still to be appended
+			_pendingAppend?.Clear();
+			_pendingScroll = false;
 			Control.Text = value ?? string.Empty;
 			Control.Select(Control.Text.Length, 0);
 			CheckSelectionChanged();
@@ -62,9 +69,14 @@ public class TextAreaHandler : WinUIControl<muc.TextBox, TextArea, TextArea.ICal
 	}
 	public string SelectedText
 	{
-		get => NormalizeText(Control.SelectedText);
+		get
+		{
+			FlushAppend();
+			return NormalizeText(Control.SelectedText);
+		}
 		set
 		{
+			FlushAppend();
 			Control.SelectedText = value ?? string.Empty;
 			CheckSelectionChanged();
 		}
@@ -72,18 +84,28 @@ public class TextAreaHandler : WinUIControl<muc.TextBox, TextArea, TextArea.ICal
 
 	public Range<int> Selection
 	{
-		get => Eto.Forms.Range.FromLength(Control.SelectionStart, Control.SelectionLength);
+		get
+		{
+			FlushAppend();
+			return Eto.Forms.Range.FromLength(Control.SelectionStart, Control.SelectionLength);
+		}
 		set
 		{
+			FlushAppend();
 			Control.Select(value.Start, value.Length());
 			CheckSelectionChanged();
 		}
 	}
 	public int CaretIndex
 	{
-		get => Control.SelectionStart;
+		get
+		{
+			FlushAppend();
+			return Control.SelectionStart;
+		}
 		set
 		{
+			FlushAppend();
 			Control.Select(value, 0);
 			CheckSelectionChanged();
 		}
@@ -108,7 +130,7 @@ public class TextAreaHandler : WinUIControl<muc.TextBox, TextArea, TextArea.ICal
 	}
 	public bool SpellCheckIsSupported => true;
 	public BorderType Border { get; set; }
-	public int TextLength => Control.Text.Length;
+	public int TextLength => Control.Text.Length + (_pendingAppend?.Length ?? 0);
 
 	protected override muc.TextBox CreateControl() => new EtoTextBox { Handler = this };
 
@@ -118,7 +140,11 @@ public class TextAreaHandler : WinUIControl<muc.TextBox, TextArea, TextArea.ICal
 		Control.AcceptsReturn = true;
 		UserPreferredSize = DefaultSize;
 		// TextChanging is raised synchronously, including for programmatic changes, unlike TextChanged
-		Control.TextChanging += (sender, e) => Callback.OnTextChanged(Widget, EventArgs.Empty);
+		Control.TextChanging += (sender, e) =>
+		{
+			if (_suppressTextChanged == 0)
+				Callback.OnTextChanged(Widget, EventArgs.Empty);
+		};
 		// SelectionChanged is only raised asynchronously once loaded, so programmatic changes report themselves
 		Control.SelectionChanged += (sender, e) => CheckSelectionChanged();
 	}
@@ -138,25 +164,76 @@ public class TextAreaHandler : WinUIControl<muc.TextBox, TextArea, TextArea.ICal
 		}
 	}
 
+	// Inserting takes longer the more text there is, so appends made in a row are inserted together. Anything that
+	// reads or changes the text or selection inserts them first.
+	System.Text.StringBuilder? _pendingAppend;
+	bool _pendingScroll;
+	bool _appendQueued;
+	int _suppressTextChanged;
+
 	public void Append(string text, bool scrollToCursor)
 	{
-		Control.Text += text;
-		Control.Select(Control.Text.Length, 0);
-		CheckSelectionChanged();
-		if (scrollToCursor)
+		if (string.IsNullOrEmpty(text))
+			return;
+		var end = Control.Text.Length + (_pendingAppend?.Length ?? 0) + text.Length;
+		(_pendingAppend ??= new System.Text.StringBuilder()).Append(text);
+		_pendingScroll |= scrollToCursor;
+		if (!_appendQueued)
 		{
-			ScrollToEnd();
+			_appendQueued = true;
+			Control.DispatcherQueue.TryEnqueue(mud.DispatcherQueuePriority.Low, FlushAppend);
 		}
+
+		// raised now, as if it was inserted already
+		Callback.OnTextChanged(Widget, EventArgs.Empty);
+		var selection = Eto.Forms.Range.FromLength(end, 0);
+		if (_lastSelection != selection)
+		{
+			_lastSelection = selection;
+			Callback.OnSelectionChanged(Widget, EventArgs.Empty);
+		}
+		if (_lastCaretIndex != end)
+		{
+			_lastCaretIndex = end;
+			Callback.OnCaretIndexChanged(Widget, EventArgs.Empty);
+		}
+	}
+
+	void FlushAppend()
+	{
+		_appendQueued = false;
+		if (_pendingAppend == null || _pendingAppend.Length == 0)
+			return;
+		var text = _pendingAppend.ToString();
+		_pendingAppend.Clear();
+		var scroll = _pendingScroll;
+		_pendingScroll = false;
+
+		// insert at the end, as setting Text re-lays out all of it and scrolls back to the top
+		// SelectedText is ignored while read only
+		_suppressTextChanged++;
+		var readOnly = Control.IsReadOnly;
+		Control.IsReadOnly = false;
+		Control.Select(Control.Text.Length, 0);
+		Control.SelectedText = text;
+		Control.IsReadOnly = readOnly;
+		Control.Select(Control.Text.Length, 0);
+		_suppressTextChanged--;
+		CheckSelectionChanged();
+		if (scroll)
+			ScrollToEnd();
 	}
 
 	public void SelectAll()
 	{
+		FlushAppend();
 		Control.SelectAll();
 		CheckSelectionChanged();
 	}
 
 	public void ScrollTo(Range<int> range)
 	{
+		FlushAppend();
 		var scrollViewer = ScrollViewer;
 		var length = Control.Text.Length;
 		if (scrollViewer == null || length == 0)
@@ -187,11 +264,14 @@ public class TextAreaHandler : WinUIControl<muc.TextBox, TextArea, TextArea.ICal
 
 	public void ScrollToStart()
 	{
-		ScrollViewer?.ChangeView(null, 0, null);
+		FlushAppend();
+		ScrollViewer?.ChangeView(null, 0, null, true);
 	}
 
 	public void ScrollToEnd()
 	{
-		ScrollViewer?.ChangeView(null, ScrollViewer.ExtentHeight, null);
+		FlushAppend();
+		var scrollViewer = ScrollViewer;
+		scrollViewer?.ChangeView(null, scrollViewer.ExtentHeight, null, true);
 	}
 }
