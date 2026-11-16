@@ -9,6 +9,7 @@
     <PackageId>Eto.Platform.WinUI</PackageId>
     <DefineConstants>$(DefineConstants);WINUI</DefineConstants>
     <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -46,6 +47,12 @@
     </Compile>
     <Compile Include="..\Shared\Win32ApplicationIcon.cs">
       <Link>Win32ApplicationIcon.cs</Link>
+    </Compile>
+    <Compile Include="..\Shared\BaseBitmapData.cs">
+      <Link>Drawing\BaseBitmapData.cs</Link>
+    </Compile>
+    <Compile Include="..\Shared\GradientHelper.cs">
+      <Link>Drawing\GradientHelper.cs</Link>
     </Compile>
   </ItemGroup>
 
