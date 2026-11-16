@@ -6,6 +6,7 @@ namespace Eto.WinUI.Forms;
 public interface IWinUIWindow
 {
 	mui.Window Control { get; }
+	mui.FrameworkElement ContainerControl { get; }
 }
 
 public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TWidget, TCallback>, Window.IHandler, IWinUIWindow//, IInputBindingHost
@@ -15,6 +16,10 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 {
 	readonly muc.Grid _rootGrid = new();
 	readonly muc.TextBlock _title = new();
+	readonly muc.CommandBar _titleBar = new();
+	muc.MenuBar? _menuBarHost;
+	mui.FrameworkElement? _content;
+	MenuBar? _menu;
 
 	public override IntPtr NativeHandle => WindowNative.GetWindowHandle(Control);
 	public override mui.FrameworkElement ContainerControl => _rootGrid;
@@ -26,7 +31,25 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 		set => _title.Text = value;	
 	}
 	public Screen Screen { get; }
-	public MenuBar Menu { get; set; }
+	public MenuBar Menu
+	{
+		get => _menu;
+		set
+		{
+			_menu = value;
+			if (_menuBarHost != null)
+				_rootGrid.Children.Remove(_menuBarHost);
+
+			if (value?.ControlObject is muc.MenuBar menuBar)
+			{
+				_menuBarHost = menuBar;
+				muc.Grid.SetRow(_menuBarHost, 1);
+				_rootGrid.Children.Add(_menuBarHost);
+			}
+			else
+				_menuBarHost = null;
+		}
+	}
 	public Icon Icon { get; set; }
 	public bool Resizable { get; set; }
 	public bool Maximizable { get; set; }
@@ -76,9 +99,11 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 
 	public override void SetContainerContent(mui.FrameworkElement content)
 	{
-		muc.Grid.SetRow(content, 1);
+		if (_content != null)
+			_rootGrid.Children.Remove(_content);
+		_content = content;
+		muc.Grid.SetRow(content, 2);
 		_rootGrid.Children.Add(content);
-		//Control.Content = content;
 	}
 
 	public override bool Visible
@@ -103,26 +128,20 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 
 		_rootGrid.Background = mux.Application.Current.Resources["ApplicationPageBackgroundThemeBrush"] as muxm.Brush;
 
-		// Define rows: one for toolbar, one for content
+		// Define rows: title, menu, content
+		_rootGrid.RowDefinitions.Add(new muc.RowDefinition { Height = mux.GridLength.Auto });
 		_rootGrid.RowDefinitions.Add(new muc.RowDefinition { Height = mux.GridLength.Auto });
 		_rootGrid.RowDefinitions.Add(new muc.RowDefinition { Height = new mux.GridLength(1, mux.GridUnitType.Star) });
-
-		// Create CommandBar
-		var toolbar = new muc.CommandBar
-		{
-			
-		};
 
 		// add title to the toolbar
 		_title.FontSize = 14;
 		_title.Margin = new mui.Thickness(8);
 
-		toolbar.Content = _title;
+		_titleBar.Content = _title;
 
 
-		muc.Grid.SetRow(toolbar, 0);
-		_rootGrid.Children.Add(toolbar);
-
+		muc.Grid.SetRow(_titleBar, 0);
+		_rootGrid.Children.Add(_titleBar);
 
 		Control.Content = _rootGrid;
 
