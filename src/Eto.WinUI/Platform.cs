@@ -22,7 +22,8 @@ namespace Eto.WinUI
 		public override PlatformFeatures SupportedFeatures =>
 			PlatformFeatures.DrawableWithTransparentContent
 			| PlatformFeatures.CustomCellSupportsControlView
-			| PlatformFeatures.TabIndexWithCustomContainers;
+			| PlatformFeatures.TabIndexWithCustomContainers
+			| PlatformFeatures.Mnemonics;
 
 		static Platform()
 		{

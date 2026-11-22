@@ -37,6 +37,8 @@ public class GroupBoxHandler : WinUIPanel<muc.Grid, GroupBox, GroupBox.ICallback
 		Control.Children.Add(_header);
 		Control.Children.Add(_border);
 		_container.Content = Control;
+		// like a label, the caption's access key moves focus into the group
+		MnemonicHelper.FocusNextOnAccessKey(_container);
 		base.Initialize();
 	}
 
@@ -80,12 +82,15 @@ public class GroupBoxHandler : WinUIPanel<muc.Grid, GroupBox, GroupBox.ICallback
 		}
 	}
 
+	string _text = string.Empty;
+
 	public string Text
 	{
-		get => _header.Text;
+		get => _text;
 		set
 		{
-			_header.Text = value ?? string.Empty;
+			_text = value ?? string.Empty;
+			MnemonicHelper.SetText(_header, _container, _text);
 			// collapse the caption row when there's no text so the padding stays even
 			_header.Visibility = string.IsNullOrEmpty(value) ? mux.Visibility.Collapsed : mux.Visibility.Visible;
 		}

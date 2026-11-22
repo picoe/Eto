@@ -219,4 +219,23 @@ public static class WinUIMenuHelper
 			accessKey = string.Empty;
 		}
 	}
+
+	/// <summary>Splits Eto text around its mnemonic character, unescaping "&&".</summary>
+	internal static void GetMnemonicParts(string? text, out string before, out string accessKey, out string after)
+	{
+		text ??= string.Empty;
+		var match = EtoMnemonic.Match(text);
+		if (match.Success && match.Index + 1 < text.Length)
+		{
+			before = text.Substring(0, match.Index).Replace("&&", "&");
+			accessKey = text.Substring(match.Index + 1, 1);
+			after = text.Substring(match.Index + 2).Replace("&&", "&");
+		}
+		else
+		{
+			before = text.Replace("&&", "&");
+			accessKey = string.Empty;
+			after = string.Empty;
+		}
+	}
 }

@@ -18,17 +18,21 @@ public class ToggleButtonHandler : WinUIControl<Microsoft.UI.Xaml.Controls.Primi
 
 	readonly muc.Grid _contentGrid = new();
 	muc.Image? _imagePart;
+	string _text = string.Empty;
+	bool _useMnemonic = true;
+	bool _alwaysShowMnemonic;
 
 	public string Text
 	{
-		get => _textBlock.Text;
+		get => _text;
 		set
 		{
 			var newValue = value ?? string.Empty;
-			if (_textBlock.Text == newValue)
+			if (_text == newValue)
 				return;
 
-			_textBlock.Text = newValue;
+			_text = newValue;
+			UpdateText();
 			UpdateContent();
 		}
 	}
@@ -91,9 +95,31 @@ public class ToggleButtonHandler : WinUIControl<Microsoft.UI.Xaml.Controls.Primi
 		}
 	}
 
-	public bool UseMnemonic { get; set; }
+	public bool UseMnemonic
+	{
+		get => _useMnemonic;
+		set
+		{
+			if (_useMnemonic == value)
+				return;
+			_useMnemonic = value;
+			UpdateText();
+		}
+	}
 
-	public bool AlwaysShowMnemonic { get; set; }
+	public bool AlwaysShowMnemonic
+	{
+		get => _alwaysShowMnemonic;
+		set
+		{
+			if (_alwaysShowMnemonic == value)
+				return;
+			_alwaysShowMnemonic = value;
+			UpdateText();
+		}
+	}
+
+	void UpdateText() => MnemonicHelper.SetText(_textBlock, Control, _text, UseMnemonic, AlwaysShowMnemonic);
 
 	public bool ImageNextToText
 	{
@@ -152,7 +178,7 @@ public class ToggleButtonHandler : WinUIControl<Microsoft.UI.Xaml.Controls.Primi
 		_contentGrid.Children.Clear();
 		_textBlock.Margin = new mux.Thickness(0);
 
-		var hasText = !string.IsNullOrEmpty(_textBlock.Text);
+		var hasText = !string.IsNullOrEmpty(_text);
 		var hasImage = _imagePart?.Source != null;
 
 		Control.HorizontalContentAlignment = mux.HorizontalAlignment.Center;

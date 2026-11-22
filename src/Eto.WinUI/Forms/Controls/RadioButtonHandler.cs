@@ -2,10 +2,46 @@ namespace Eto.WinUI.Forms.Controls;
 
 public class RadioButtonHandler : WinUIControl<muc.RadioButton, RadioButton, RadioButton.ICallback>, RadioButton.IHandler
 {
+	readonly muc.TextBlock _textBlock = new();
+	string _text = string.Empty;
+	bool _useMnemonic = true;
+	bool _alwaysShowMnemonic;
+
 	public string Text
 	{
-		get => Control.Content as string ?? string.Empty;
-		set => Control.Content = value;
+		get => _text;
+		set
+		{
+			_text = value ?? string.Empty;
+			UpdateText();
+		}
+	}
+
+	public bool UseMnemonic
+	{
+		get => _useMnemonic;
+		set
+		{
+			_useMnemonic = value;
+			UpdateText();
+		}
+	}
+
+	public bool AlwaysShowMnemonic
+	{
+		get => _alwaysShowMnemonic;
+		set
+		{
+			_alwaysShowMnemonic = value;
+			UpdateText();
+		}
+	}
+
+	void UpdateText()
+	{
+		MnemonicHelper.SetText(_textBlock, Control, _text, UseMnemonic, AlwaysShowMnemonic);
+		// no content at all when empty, so it sizes as before
+		Control.Content = _text.Length > 0 ? _textBlock : null;
 	}
 
 	public bool Checked
@@ -13,10 +49,6 @@ public class RadioButtonHandler : WinUIControl<muc.RadioButton, RadioButton, Rad
 		get => Control.IsChecked == true;
 		set => Control.IsChecked = value;
 	}
-
-	public bool UseMnemonic { get; set; }
-
-	public bool AlwaysShowMnemonic { get; set; }
 
 	RadioButton? _controller;
 	bool _settingGroup;
