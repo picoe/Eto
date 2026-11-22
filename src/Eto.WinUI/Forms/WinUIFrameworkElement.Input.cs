@@ -160,6 +160,28 @@ public abstract partial class WinUIFrameworkElement<TControl, TWidget, TCallback
 		{
 			e.AllowedOperations = allowedEffects.ToWinUI();
 			DataObjectHandler.CopyTo(data, e.Data);
+			// without content WinUI shows a snapshot of the whole control
+			// the image is shown in physical pixels
+			var scale = (float)(element.XamlRoot?.RasterizationScale ?? 1);
+			if (CreateDragImage(image, scale) is Windows.Graphics.Imaging.SoftwareBitmap dragImage)
+				e.DragUI.SetContentFromSoftwareBitmap(dragImage, new wf.Point(cursorOffset.X * scale, cursorOffset.Y * scale));
+			else if (image == null)
+				SetDefaultDragImage(e);
+		}
+
+		async void SetDefaultDragImage(mux.DragStartingEventArgs e)
+		{
+			var deferral = e.GetDeferral();
+			try
+			{
+				var defaultImage = await CreateDefaultDragImageAsync();
+				if (defaultImage != null)
+					e.DragUI.SetContentFromSoftwareBitmap(defaultImage.Value.Image, defaultImage.Value.Anchor);
+			}
+			finally
+			{
+				deferral.Complete();
+			}
 		}
 
 		DragSourceControl = Widget;
@@ -183,6 +205,37 @@ public abstract partial class WinUIFrameworkElement<TControl, TWidget, TCallback
 		};
 	}
 
+	/// <summary>Creates the image to drag when DoDragDrop isn't given one, or null to show a snapshot of the control.</summary>
+	/// <returns>The image and where the pointer sits on it</returns>
+	protected virtual Task<(Windows.Graphics.Imaging.SoftwareBitmap Image, wf.Point Anchor)?> CreateDefaultDragImageAsync()
+		=> Task.FromResult<(Windows.Graphics.Imaging.SoftwareBitmap, wf.Point)?>(null);
+
+	static Windows.Graphics.Imaging.SoftwareBitmap? CreateDragImage(Image? image, float scale)
+	{
+		if (image?.Handler is not Eto.WinUI.Drawing.IWinUIImage winUIImage)
+			return null;
+		var device = Microsoft.Graphics.Canvas.CanvasDevice.GetSharedDevice();
+		var size = image.Size;
+		var bitmap = winUIImage.GetCanvasBitmap(device, scale, size);
+		if (bitmap == null)
+			return null;
+		// draw at the image's size in physical pixels, as a bitmap's own pixels ignore the scale
+		var width = Math.Max(1, (int)Math.Ceiling(size.Width * scale));
+		var height = Math.Max(1, (int)Math.Ceiling(size.Height * scale));
+		using var target = new Microsoft.Graphics.Canvas.CanvasRenderTarget(device, width, height, 96);
+		using (var ds = target.CreateDrawingSession())
+		{
+			ds.Clear(Microsoft.UI.Colors.Transparent);
+			ds.DrawImage(bitmap, new wf.Rect(0, 0, width, height));
+		}
+		return Windows.Graphics.Imaging.SoftwareBitmap.CreateCopyFromBuffer(
+			System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsBuffer(target.GetPixelBytes()),
+			Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8,
+			width,
+			height,
+			Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied);
+	}
+
 	DragEventArgs CreateDragEventArgs(mux.DragEventArgs e)
 	{
 		var data = DragSourceData ?? new DataObject(new DataObjectHandler(e.DataView));
@@ -202,15 +255,54 @@ public abstract partial class WinUIFrameworkElement<TControl, TWidget, TCallback
 		if (dragModifiers.HasFlag(Windows.ApplicationModel.DataTransfer.DragDrop.DragDropModifiers.MiddleButton))
 			buttons |= MouseButtons.Middle;
 		var location = e.GetPosition(ContainerControl).ToEto();
-		return new DragEventArgs(DragSourceControl, data, e.AllowedOperations.ToEto(), location, modifiers, buttons, e);
+		return new WinUIDragEventArgs(DragSourceControl, data, e.AllowedOperations.ToEto(), location, modifiers, buttons, GetDragControlObject(e));
+	}
+
+	/// <summary>Gets the object for <see cref="DragEventArgs.ControlObject"/>, such as a grid's drag info.</summary>
+	protected virtual object? GetDragControlObject(mux.DragEventArgs e) => e;
+
+	/// <summary>Called after the DragOver event, with the effects it accepted.</summary>
+	protected virtual void OnDragOverHandled(DragEventArgs args)
+	{
+	}
+
+	/// <summary>Called before the DragDrop event is raised.</summary>
+	protected virtual void OnBeforeDragDrop(DragEventArgs args)
+	{
+	}
+
+	/// <summary>Called when a drag enters, leaves or drops, to clear any state from a previous drag over this control.</summary>
+	protected virtual void ResetDragState()
+	{
+	}
+
+	// DragEnter's effects carry over to each DragOver unless it changes them, and the last accepted ones go to DragDrop
+	DragEffects? _dragEnterEffects;
+	DragEffects? _dragOverEffects;
+	// the drop description stays until it's changed, as on Windows its kept with the data
+	(string? Format, string? Inner)? _dropDescription;
+
+	void ApplyDropDescription(mux.DragEventArgs e, DragEventArgs args)
+	{
+		if (args is WinUIDragEventArgs winUIArgs && winUIArgs.DropDescription != null)
+			_dropDescription = winUIArgs.DropDescription;
+		var description = _dropDescription;
+		if (description?.Format is not string format || e.DragUIOverride is not mux.DragUIOverride dragUI)
+			return;
+		dragUI.Caption = string.Format(format.Replace("{", "{{").Replace("}", "}}").Replace("{{0}}", "{0}"), description.Value.Inner);
+		dragUI.IsCaptionVisible = true;
 	}
 
 	void HandleDragEnter(object sender, mux.DragEventArgs e)
 	{
 		if (Widget.IsDisposed)
 			return;
+		ResetDragState();
 		var args = CreateDragEventArgs(e);
+		_dropDescription = null;
 		Callback.OnDragEnter(Widget, args);
+		_dragEnterEffects = _dragOverEffects = args.Effects;
+		ApplyDropDescription(e, args);
 		e.AcceptedOperation = args.Effects.ToWinUI();
 		e.Handled = true;
 	}
@@ -220,28 +312,56 @@ public abstract partial class WinUIFrameworkElement<TControl, TWidget, TCallback
 		if (Widget.IsDisposed)
 			return;
 		var args = CreateDragEventArgs(e);
+		if (_dragEnterEffects != null)
+			args.Effects = _dragEnterEffects.Value;
 		Callback.OnDragOver(Widget, args);
+		_dragOverEffects = args.Effects;
+		ApplyDropDescription(e, args);
+		OnDragOverHandled(args);
 		e.AcceptedOperation = args.Effects.ToWinUI();
 		e.Handled = true;
 	}
 
 	void HandleDragLeave(object sender, mux.DragEventArgs e)
 	{
+		_dragEnterEffects = _dragOverEffects = null;
+		_dropDescription = null;
 		if (Widget.IsDisposed)
 			return;
+		ResetDragState();
 		Callback.OnDragLeave(Widget, CreateDragEventArgs(e));
 	}
 
 	void HandleDrop(object sender, mux.DragEventArgs e)
 	{
+		var accepted = _dragOverEffects ?? e.AcceptedOperation.ToEto();
+		_dragEnterEffects = _dragOverEffects = null;
+		_dropDescription = null;
 		if (Widget.IsDisposed)
 			return;
 		var args = CreateDragEventArgs(e);
-		args.Effects = e.AcceptedOperation.ToEto();
+		args.Effects = accepted;
+		OnBeforeDragDrop(args);
 		Callback.OnDragDrop(Widget, args);
+		ResetDragState();
 		e.AcceptedOperation = args.Effects.ToWinUI();
 		e.Handled = true;
 	}
+}
+
+class WinUIDragEventArgs : DragEventArgs
+{
+	public WinUIDragEventArgs(Control? source, DataObject data, DragEffects allowedEffects, PointF location, Keys modifiers, MouseButtons buttons, object? controlObject)
+		: base(source, data, allowedEffects, location, modifiers, buttons, controlObject)
+	{
+	}
+
+	/// <summary>The description set during this event, if any.</summary>
+	public (string? Format, string? Inner)? DropDescription { get; private set; }
+
+	public override bool SupportsDropDescription => true;
+
+	public override void SetDropDescription(string format, string? inner = null) => DropDescription = (format, inner);
 }
 
 static class DragConversions
