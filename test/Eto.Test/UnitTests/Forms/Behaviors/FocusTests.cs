@@ -13,6 +13,7 @@ namespace Eto.Test.UnitTests.Forms.Behaviors
 			yield return () => new RadioButton { Text = "A Radio Button" };
 			yield return () => new DropDown { Items = { "Item 1", "Item 2", "Item 3" } };
 			yield return () => new DateTimePicker();
+			yield return () => new ColorPicker();
 			yield return () => new PasswordBox();
 			yield return () => new ListBox { Items = { "Item 1", "Item 2", "Item 3" } };
 			yield return () => new NumericStepper();

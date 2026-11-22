@@ -19,8 +19,8 @@ public class DrawableHandler : WinUIBorderedContainer<CanvasControl, Drawable, D
 
 	public bool CanFocus
 	{
-		get => Control.AllowFocusOnInteraction;
-		set => Control.AllowFocusOnInteraction = value;
+		get => Control.IsTabStop;
+		set => Control.IsTabStop = value;
 	}
 
 	public Eto.Forms.Control? Content
