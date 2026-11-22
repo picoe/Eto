@@ -1,4 +1,4 @@
-using Eto.WinUI.Forms.Cells;
+﻿using Eto.WinUI.Forms.Cells;
 using Microsoft.UI.Xaml.Input;
 using muxi = Microsoft.UI.Xaml.Input;
 using ctk = CommunityToolkit.WinUI.UI.Controls;
@@ -81,25 +81,6 @@ public abstract class GridHandler<TWidget, TCallback> : WinUIFrameworkElement<ct
 		get => Control.Background.ToEtoColor();
 		set => Control.Background = value.ToWinUIBrush();
 	}
-
-	public override bool HasFocus
-	{
-		get
-		{
-			if (Control.XamlRoot == null)
-				return false;
-			var focused = muxi.FocusManager.GetFocusedElement(Control.XamlRoot) as mux.DependencyObject;
-			while (focused != null)
-			{
-				if (ReferenceEquals(focused, Control))
-					return true;
-				focused = muxm.VisualTreeHelper.GetParent(focused);
-			}
-			return false;
-		}
-	}
-
-	public override void Focus() => Control.Focus(mux.FocusState.Programmatic);
 
 	protected override ctk.DataGrid CreateControl() => new ctk.DataGrid
 	{

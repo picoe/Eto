@@ -1,4 +1,5 @@
 using Windows.Security.Cryptography.Certificates;
+using muxi = Microsoft.UI.Xaml.Input;
 
 namespace Eto.WinUI.Forms;
 
@@ -128,7 +129,24 @@ public abstract partial class WinUIFrameworkElement<TControl, TWidget, TCallback
 			control.IsEnabled = enabled;
 	}
 
-	public virtual bool HasFocus => ContainerControl.FocusState != mux.FocusState.Unfocused;
+	public virtual bool HasFocus
+	{
+		get
+		{
+			var container = ContainerControl;
+			if (container.XamlRoot == null)
+				return false;
+			// focus usually lands on an element inside the container, e.g. a wrapped control or template part
+			var focused = muxi.FocusManager.GetFocusedElement(container.XamlRoot) as mux.DependencyObject;
+			while (focused != null)
+			{
+				if (ReferenceEquals(focused, container))
+					return true;
+				focused = muxm.VisualTreeHelper.GetParent(focused);
+			}
+			return false;
+		}
+	}
 	public virtual bool Visible
 	{
 		get => ContainerControl.Visibility == mux.Visibility.Visible;
@@ -160,7 +178,22 @@ public abstract partial class WinUIFrameworkElement<TControl, TWidget, TCallback
 
 	public virtual void Focus()
 	{
-		ContainerControl.Focus(mux.FocusState.Programmatic);
+		var control = FocusControl;
+		if (control.IsLoaded)
+			control.Focus(mux.FocusState.Programmatic);
+		else
+		{
+			// WinUI can only focus an element that is in a live tree
+			control.Loaded -= FocusControl_Loaded;
+			control.Loaded += FocusControl_Loaded;
+		}
+	}
+
+	void FocusControl_Loaded(object sender, mux.RoutedEventArgs e)
+	{
+		var control = (mux.FrameworkElement)sender;
+		control.Loaded -= FocusControl_Loaded;
+		control.Focus(mux.FocusState.Programmatic);
 	}
 
 	public Window? GetNativeParentWindow()

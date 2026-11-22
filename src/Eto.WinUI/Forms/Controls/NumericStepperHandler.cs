@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using Windows.Globalization.NumberFormatting;
 using muxi = Microsoft.UI.Xaml.Input;
 
@@ -229,30 +229,7 @@ public class NumericStepperHandler : WinUIBorderedControl<muc.NumberBox, Numeric
 		}
 	}
 
-	public override bool HasFocus
-	{
-		get
-		{
-			if (Control.XamlRoot == null)
-				return false;
-			var focused = muxi.FocusManager.GetFocusedElement(Control.XamlRoot) as mux.DependencyObject;
-			while (focused != null)
-			{
-				if (ReferenceEquals(focused, Control))
-					return true;
-				focused = muxm.VisualTreeHelper.GetParent(focused);
-			}
-			return false;
-		}
-	}
-
-	public override void Focus()
-	{
-		if (_inputBox != null)
-			_inputBox.Focus(mux.FocusState.Programmatic);
-		else
-			Control.Focus(mux.FocusState.Programmatic);
-	}
+	public override mux.FrameworkElement FocusControl => (mux.FrameworkElement?)_inputBox ?? Control;
 
 	protected override muc.NumberBox CreateControl() => new muc.NumberBox();
 

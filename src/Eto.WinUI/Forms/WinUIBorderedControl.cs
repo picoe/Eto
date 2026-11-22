@@ -23,6 +23,8 @@ public abstract class WinUIBorderedControl<TControl, TWidget, TCallback> : WinUI
 	}
 	public sealed override mux.FrameworkElement ContainerControl => _border;
 
+	public override mux.FrameworkElement FocusControl => Control as mux.FrameworkElement ?? _border;
+
 	public override Color BackgroundColor
 	{
 		get => _border.Background.ToEtoColor();
