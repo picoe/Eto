@@ -248,9 +248,26 @@ public abstract partial class WinUIFrameworkElement<TControl, TWidget, TCallback
 
 	public void ReleaseMouseCapture() => MouseEventElement.ReleasePointerCaptures();
 
-	public virtual void AddGesture(Gesture item) { }
-	public virtual void ClearGestures() { }
-	public virtual void RemoveGesture(Gesture item) { }
+	public virtual void AddGesture(Gesture item)
+	{
+		if (item == null)
+			throw new ArgumentNullException(nameof(item));
+		if (((IHandlerSource)item).Handler is not Controls.IWinUIGestureHandler handler)
+			throw new NotSupportedException($"Gesture '{item.GetType().FullName}' is not supported on WinUI");
+		handler.AttachTo(MouseEventElement);
+	}
+
+	public virtual void ClearGestures()
+	{
+		foreach (var gesture in Widget.Gestures)
+			RemoveGesture(gesture);
+	}
+
+	public virtual void RemoveGesture(Gesture item)
+	{
+		if (((IHandlerSource?)item)?.Handler is Controls.IWinUIGestureHandler handler)
+			handler.Detach();
+	}
 
 	public virtual void ResumeLayout()
 	{
