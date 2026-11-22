@@ -9,6 +9,7 @@ public class DialogHandler : WinUIWindow<mui.Window, Dialog, Dialog.ICallback>, 
 	Button? _defaultButton;
 	bool _isModal;
 	bool _modalDone;
+	Window? _disabledOwner;
 
 	public DialogHandler()
 	{
@@ -74,9 +75,8 @@ public class DialogHandler : WinUIWindow<mui.Window, Dialog, Dialog.ICallback>, 
 		ReloadButtons();
 		PrepareToShow();
 
-		var owner = Widget.Owner;
-		var ownerHandler = owner?.Handler as Window.IHandler;
-		if (ownerHandler != null)
+		_disabledOwner = Widget.Owner;
+		if (_disabledOwner?.Handler is Window.IHandler ownerHandler)
 			ownerHandler.Enabled = false;
 
 		_isModal = true;
@@ -89,8 +89,7 @@ public class DialogHandler : WinUIWindow<mui.Window, Dialog, Dialog.ICallback>, 
 		finally
 		{
 			_isModal = false;
-			if (ownerHandler != null && !owner.IsDisposed)
-				ownerHandler.Enabled = true;
+			EnableOwner();
 
 			ClearButtons();
 		}
@@ -138,9 +137,19 @@ public class DialogHandler : WinUIWindow<mui.Window, Dialog, Dialog.ICallback>, 
 			SetOwner(owner);
 	}
 
+	void EnableOwner()
+	{
+		var owner = _disabledOwner;
+		_disabledOwner = null;
+		if (owner?.Handler is Window.IHandler ownerHandler && !owner.IsDisposed)
+			ownerHandler.Enabled = true;
+	}
+
 	protected override void OnClosed()
 	{
 		base.OnClosed();
+		// before the window is destroyed, otherwise Windows activates another app as nothing here can take focus
+		EnableOwner();
 		if (_isModal)
 		{
 			_modalDone = true;
