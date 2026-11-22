@@ -272,6 +272,72 @@ public class TreeGridViewHandler : GridHandler<TreeGridView, TreeGridView.ICallb
 
 	public TreeGridViewDragInfo? GetDragInfo(DragEventArgs args) => args.ControlObject as TreeGridViewDragInfo;
 
+	// DragOver can change where it drops, which the drop then needs to use
+	TreeGridViewDragInfo? _lastDragInfo;
+
+	protected override object? GetDragControlObject(mux.DragEventArgs e)
+	{
+		var (row, position) = GetDragRow(e);
+		if (row == null)
+			return new TreeGridViewDragInfo(Widget, null, null, null, GridDragPosition.Over);
+
+		object? item = row.DataContext;
+		var treeItem = item as ITreeGridItem;
+		object? parent = treeItem?.Parent;
+		int? childIndex = _controller.GetNodeAtRow(row.GetIndex()).Index;
+		if (position == GridDragPosition.After && treeItem?.Expandable == true && treeItem.Expanded)
+		{
+			// below an expanded node inserts as its first child
+			parent = item;
+			item = null;
+			childIndex = -1;
+		}
+		return new TreeGridViewDragInfo(Widget, parent, item, childIndex, position);
+	}
+
+	protected override void OnDragOverHandled(DragEventArgs args)
+	{
+		base.OnDragOverHandled(args);
+		var info = _lastDragInfo = GetDragInfo(args);
+		var row = info != null && args.Effects != DragEffects.None ? GetLoadedRow(GetRowOfItem(info.Item ?? info.Parent)) : null;
+		if (info == null || row == null)
+		{
+			HideDragIndicator();
+			return;
+		}
+		var insertIndex = info.InsertIndex;
+		if (insertIndex == -1)
+		{
+			ShowDragIndicator(row, false, false);
+			return;
+		}
+		var node = _controller.GetNodeAtRow(row.GetIndex());
+		// line up with the text, past the expander, and one level further in when inserting as the first child
+		var level = node.Level + 1;
+		if (info.Position == GridDragPosition.After && info.Item == null)
+			level++;
+		ShowDragIndicator(row, true, info.Item != null && insertIndex == node.Index, level * TreeTogglePanel.LevelWidth);
+	}
+
+	protected override void OnBeforeDragDrop(DragEventArgs args)
+	{
+		base.OnBeforeDragDrop(args);
+		var lastInfo = _lastDragInfo;
+		if (lastInfo?.IsChanged == true && GetDragInfo(args) is TreeGridViewDragInfo info)
+		{
+			info.Item = lastInfo.Item;
+			info.Parent = lastInfo.Parent;
+			info.Position = lastInfo.Position;
+		}
+	}
+
+	protected override void ResetDragState()
+	{
+		base.ResetDragState();
+		_lastDragInfo = null;
+		HideDragIndicator();
+	}
+
 	bool _updateTogglesQueued;
 
 	void DispatcherQueueUpdateToggles()

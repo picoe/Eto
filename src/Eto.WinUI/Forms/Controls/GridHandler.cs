@@ -61,6 +61,10 @@ public abstract class GridHandler<TWidget, TCallback> : WinUIFrameworkElement<ct
 	protected override sw.Size DefaultSize => new sw.Size(100, 100);
 
 	readonly EtoContentControl _container = new();
+	readonly muc.Grid _host = new();
+	// drawn over the grid while dragging, as rows have no way to show an insertion point themselves
+	readonly muc.Canvas _dragOverlay = new() { IsHitTestVisible = false };
+	readonly Microsoft.UI.Xaml.Shapes.Rectangle _dragIndicator = new() { Visibility = mux.Visibility.Collapsed };
 
 	public override mux.FrameworkElement ContainerControl => _container;
 
@@ -122,7 +126,10 @@ public abstract class GridHandler<TWidget, TCallback> : WinUIFrameworkElement<ct
 	{
 		base.Initialize();
 		_container.Handler = this;
-		_container.Content = Control;
+		_host.Children.Add(Control);
+		_dragOverlay.Children.Add(_dragIndicator);
+		_host.Children.Add(_dragOverlay);
+		_container.Content = _host;
 		Columns = new ColumnCollection { Handler = this };
 		Columns.Register(Widget.Columns);
 
@@ -966,5 +973,197 @@ public abstract class GridHandler<TWidget, TCallback> : WinUIFrameworkElement<ct
 			}
 		}
 		return (null, -1, -1, GridCellType.None, null);
+	}
+
+	// distance from a row's edge that drops before or after it rather than onto it
+	const double DragInsertMargin = 4;
+
+	/// <summary>Gets the row under the drag, and whether it is over the top or bottom edge of that row.</summary>
+	// a drag's position relative to the window root isn't reliable, so go through the grid's own coordinates
+	protected (ctk.DataGridRow? Row, GridDragPosition Position) GetDragRow(mux.DragEventArgs e) => GetDragRow(ToRoot(e.GetPosition(Control)));
+
+	wf.Point ToRoot(wf.Point gridPoint) => Control.TransformToVisual(null).TransformPoint(gridPoint);
+
+	internal (ctk.DataGridRow? Row, GridDragPosition Position) GetDragRow(wf.Point rootPoint)
+	{
+		var row = muxm.VisualTreeHelper.FindElementsInHostCoordinates(rootPoint, Control, true)
+			.OfType<ctk.DataGridRow>()
+			.FirstOrDefault();
+		if (row == null)
+			return (null, GridDragPosition.Over);
+		var y = rootPoint.Y - row.TransformToVisual(null).TransformPoint(new wf.Point(0, 0)).Y;
+		if (y > row.ActualHeight - DragInsertMargin)
+			return (row, GridDragPosition.After);
+		if (y < DragInsertMargin)
+			return (row, GridDragPosition.Before);
+		return (row, GridDragPosition.Over);
+	}
+
+	/// <summary>Gets the realized row showing the specified row index, if any.</summary>
+	protected ctk.DataGridRow? GetLoadedRow(int rowIndex) => rowIndex < 0 ? null : _loadedRows.FirstOrDefault(r => r.GetIndex() == rowIndex);
+
+	/// <summary>Highlights the row being dropped onto, or draws a line where the drop will be inserted.</summary>
+	/// <param name="row">Row to show the indicator for</param>
+	/// <param name="insert">Whether to draw an insertion line rather than highlight the row</param>
+	/// <param name="atTop">Whether the insertion line goes at the top of the row instead of the bottom</param>
+	/// <param name="indent">Offset of the insertion line from the left of the row</param>
+	protected void ShowDragIndicator(ctk.DataGridRow row, bool insert, bool atTop, double indent = 0)
+	{
+		if (row.XamlRoot == null)
+		{
+			HideDragIndicator();
+			return;
+		}
+		var accent = GetAccentBrush();
+		var origin = row.TransformToVisual(_dragOverlay).TransformPoint(new wf.Point(0, 0));
+		const double lineThickness = 2;
+		if (insert)
+		{
+			_dragIndicator.Fill = accent;
+			_dragIndicator.Stroke = null;
+			_dragIndicator.Opacity = 1;
+			_dragIndicator.Width = Math.Max(0, row.ActualWidth - indent);
+			_dragIndicator.Height = lineThickness;
+			muc.Canvas.SetLeft(_dragIndicator, origin.X + indent);
+			muc.Canvas.SetTop(_dragIndicator, atTop ? origin.Y - lineThickness / 2 : origin.Y + row.ActualHeight - lineThickness / 2);
+		}
+		else
+		{
+			_dragIndicator.Fill = null;
+			_dragIndicator.Stroke = accent;
+			_dragIndicator.StrokeThickness = lineThickness;
+			_dragIndicator.Width = row.ActualWidth;
+			_dragIndicator.Height = row.ActualHeight;
+			muc.Canvas.SetLeft(_dragIndicator, origin.X);
+			muc.Canvas.SetTop(_dragIndicator, origin.Y);
+		}
+		_dragIndicator.Visibility = mux.Visibility.Visible;
+	}
+
+	protected void HideDragIndicator() => _dragIndicator.Visibility = mux.Visibility.Collapsed;
+
+	// see-through so the drop target shows under the dragged rows
+	const double DragImageOpacity = 0.75;
+
+	protected override async Task<(Windows.Graphics.Imaging.SoftwareBitmap Image, wf.Point Anchor)?> CreateDefaultDragImageAsync()
+	{
+		// the selected rows that can be seen, top to bottom
+		var height = Control.ActualHeight;
+		var rows = _loadedRows
+			.Where(r => r.Visibility == mux.Visibility.Visible && r.ActualHeight > 0 && Control.SelectedItems.Contains(r.DataContext))
+			.Select(r => (Row: r, Origin: r.TransformToVisual(Control).TransformPoint(new wf.Point(0, 0))))
+			.Where(r => r.Origin.Y + r.Row.ActualHeight > 0 && r.Origin.Y < height)
+			.OrderBy(r => r.Origin.Y)
+			.ToList();
+		if (rows.Count == 0)
+			return null;
+
+		// rows render at the screen's scale, so the image is in physical pixels
+		var scale = Control.XamlRoot?.RasterizationScale ?? 1;
+		var top = rows[0].Origin.Y;
+		var left = rows.Min(r => r.Origin.X);
+		var width = (int)Math.Ceiling(rows.Max(r => r.Origin.X - left + r.Row.ActualWidth) * scale);
+		var imageHeight = (int)Math.Ceiling(rows.Max(r => r.Origin.Y - top + r.Row.ActualHeight) * scale);
+		var pixels = new byte[width * imageHeight * 4];
+		foreach (var (row, origin) in rows)
+		{
+			var bitmap = new muxm.Imaging.RenderTargetBitmap();
+			await bitmap.RenderAsync(row);
+			var rowPixels = System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.ToArray(await bitmap.GetPixelsAsync());
+			var x = (int)Math.Round((origin.X - left) * scale);
+			var y = (int)Math.Round((origin.Y - top) * scale);
+			var copyWidth = Math.Min(bitmap.PixelWidth, width - x) * 4;
+			for (int line = 0; line < bitmap.PixelHeight && y + line < imageHeight; line++)
+				Buffer.BlockCopy(rowPixels, line * bitmap.PixelWidth * 4, pixels, ((y + line) * width + x) * 4, copyWidth);
+		}
+		for (int i = 0; i < pixels.Length; i++)
+			pixels[i] = (byte)(pixels[i] * DragImageOpacity);
+
+		var image = Windows.Graphics.Imaging.SoftwareBitmap.CreateCopyFromBuffer(
+			System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsBuffer(pixels),
+			Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8,
+			width,
+			imageHeight,
+			Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied);
+		var pointer = ContainerControl.TransformToVisual(Control).TransformPoint(PointFromScreen(Mouse.Position).ToWinUI());
+		return (image, new wf.Point((pointer.X - left) * scale, (pointer.Y - top) * scale));
+	}
+
+	// how close to the top or bottom a drag scrolls the grid, and how often
+	const double DragScrollSize = 12;
+	const double DragScrollFastSize = 6;
+	static readonly TimeSpan DragScrollDelay = TimeSpan.FromSeconds(0.1);
+	static readonly TimeSpan DragScrollFastDelay = TimeSpan.FromSeconds(0.01);
+	DateTime? _dragScrollTime;
+	ctk.Primitives.DataGridColumnHeadersPresenter? _headersPresenter;
+	muc.Primitives.ScrollBar? _horizontalScrollBar;
+
+	protected override void OnDragOverHandled(DragEventArgs args)
+	{
+		base.OnDragOverHandled(args);
+		DragScroll(args);
+	}
+
+	protected override void ResetDragState()
+	{
+		base.ResetDragState();
+		_dragScrollTime = null;
+	}
+
+	void DragScroll(DragEventArgs args)
+	{
+		// args.Location is relative to the container, which the grid fills
+		var y = args.Location.Y;
+		// parts of the grid's template, so they stay the same once found
+		_headersPresenter ??= Control.FindVisualChildren<ctk.Primitives.DataGridColumnHeadersPresenter>().FirstOrDefault();
+		_horizontalScrollBar ??= Control.FindVisualChildren<muc.Primitives.ScrollBar>().FirstOrDefault(r => r.Orientation == muc.Orientation.Horizontal);
+		var headerHeight = ShowHeader ? _headersPresenter?.ActualHeight ?? 0 : 0;
+		var bottom = Control.ActualHeight;
+		if (_horizontalScrollBar?.Visibility == mux.Visibility.Visible)
+			bottom -= _horizontalScrollBar.ActualHeight;
+
+		int direction;
+		bool fast;
+		if (y < headerHeight + DragScrollSize)
+		{
+			direction = -1;
+			fast = y < headerHeight + DragScrollFastSize;
+		}
+		else if (y > bottom - DragScrollSize)
+		{
+			direction = 1;
+			fast = y > bottom - DragScrollFastSize;
+		}
+		else
+		{
+			_dragScrollTime = null;
+			return;
+		}
+
+		var now = DateTime.Now;
+		if (_dragScrollTime == null)
+		{
+			// wait a moment so passing over the edge doesn't scroll
+			_dragScrollTime = now;
+			return;
+		}
+		if (now - _dragScrollTime < (fast ? DragScrollFastDelay : DragScrollDelay))
+			return;
+		_dragScrollTime = now;
+
+		// the grid has no scroll offset to set, so bring the row past the edge row into view
+		var edgeY = direction < 0 ? headerHeight + 1 : bottom - 1;
+		var (edgeRow, _) = GetDragRow(ToRoot(new wf.Point(1, edgeY)));
+		var edgeIndex = edgeRow?.GetIndex() ?? (direction < 0 ? -1 : RowCount);
+		var item = GetItemAtRow(edgeIndex + direction);
+		if (item != null)
+			Control.ScrollIntoView(item, null);
+	}
+
+	static muxm.Brush GetAccentBrush()
+	{
+		if (mux.Application.Current?.Resources.TryGetValue("AccentFillColorDefaultBrush", out var brush) == true && brush is muxm.Brush accent)
+			return accent;
+		return new muxm.SolidColorBrush(Microsoft.UI.Colors.DodgerBlue);
 	}
 }
