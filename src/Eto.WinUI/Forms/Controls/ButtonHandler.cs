@@ -109,6 +109,9 @@ public class ButtonHandler : WinUIControl<muc.Button, Button, Button.ICallback>,
 
 	protected override muc.Button CreateControl() => new muc.Button();
 
+	// the button handles the press itself to raise Click
+	protected override bool UseHandledMouseEvents => true;
+
 	protected override void Initialize()
 	{
 		base.Initialize();

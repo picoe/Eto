@@ -387,6 +387,9 @@ public abstract partial class WinUIFrameworkElement<TControl, TWidget, TCallback
 
 	protected virtual mux.FrameworkElement MouseEventElement => ContainerControl;
 
+	/// <summary>Raises MouseDown/MouseUp even when the native control handles the press, as a button does for its click.</summary>
+	protected virtual bool UseHandledMouseEvents => false;
+
 	ContextMenu _contextMenu;
 	public ContextMenu ContextMenu
 	{
@@ -403,11 +406,17 @@ public abstract partial class WinUIFrameworkElement<TControl, TWidget, TCallback
 		switch (id)
 		{
 			case Eto.Forms.Control.MouseDownEvent:
-				MouseEventElement.PointerPressed += HandlePointerPressed;
+				if (UseHandledMouseEvents)
+					MouseEventElement.AddHandler(mux.UIElement.PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler(HandlePointerPressed), true);
+				else
+					MouseEventElement.PointerPressed += HandlePointerPressed;
 				HandleEvent(Eto.Forms.Control.MouseUpEvent);
 				break;
 			case Eto.Forms.Control.MouseUpEvent:
-				MouseEventElement.PointerReleased += HandlePointerReleased;
+				if (UseHandledMouseEvents)
+					MouseEventElement.AddHandler(mux.UIElement.PointerReleasedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler(HandlePointerReleased), true);
+				else
+					MouseEventElement.PointerReleased += HandlePointerReleased;
 				HandleEvent(Eto.Forms.Control.MouseDownEvent);
 				break;
 			case Eto.Forms.Control.MouseMoveEvent:
@@ -456,7 +465,8 @@ public abstract partial class WinUIFrameworkElement<TControl, TWidget, TCallback
 		s_currentPointer = e.Pointer;
 		var args = CreateMouseButtonEventArgs(e, isPressed: true);
 		Callback.OnMouseDown(Widget, args);
-		e.Handled = args.Handled;
+		if (args.Handled)
+			e.Handled = true;
 	}
 
 	void HandlePointerReleased(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
@@ -466,7 +476,8 @@ public abstract partial class WinUIFrameworkElement<TControl, TWidget, TCallback
 
 		var args = CreateMouseButtonEventArgs(e, isPressed: false);
 		Callback.OnMouseUp(Widget, args);
-		e.Handled = args.Handled;
+		if (args.Handled)
+			e.Handled = true;
 	}
 
 	void HandlePointerMoved(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
