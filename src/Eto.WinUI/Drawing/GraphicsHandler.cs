@@ -22,6 +22,7 @@ public class GraphicsHandler : WidgetHandler<CanvasDrawingSession, Graphics>, Gr
 	CanvasRenderTarget? _renderTarget;
 	IDisposable? _clipLayer;
 	IDisposable? _clipResource;
+	CanvasSolidColorBrush? _solidBrush;
 	RectangleF _clipBounds = DefaultClipBounds;
 	RectangleF _initialClipBounds = DefaultClipBounds;
 	ImageInterpolation _imageInterpolation = ImageInterpolation.Default;
@@ -139,7 +140,7 @@ public class GraphicsHandler : WidgetHandler<CanvasDrawingSession, Graphics>, Gr
 
 	public void DrawEllipse(Pen pen, float x, float y, float width, float height)
 	{
-		using var brushRef = CreateBrushReference(pen.Brush);
+		var canvasBrush = GetBrush(pen.Brush);
 		using var strokeStyle = CreateStrokeStyle(pen);
 		using var offset = BeginStroke();
 		Control.DrawEllipse(
@@ -147,7 +148,7 @@ public class GraphicsHandler : WidgetHandler<CanvasDrawingSession, Graphics>, Gr
 			y + height / 2f,
 			width / 2f,
 			height / 2f,
-			brushRef.Brush,
+			canvasBrush,
 			pen.Thickness,
 			strokeStyle);
 	}
@@ -170,10 +171,10 @@ public class GraphicsHandler : WidgetHandler<CanvasDrawingSession, Graphics>, Gr
 
 	public void DrawLine(Pen pen, float startx, float starty, float endx, float endy)
 	{
-		using var brushRef = CreateBrushReference(pen.Brush);
+		var canvasBrush = GetBrush(pen.Brush);
 		using var strokeStyle = CreateStrokeStyle(pen);
 		using var offset = BeginStroke();
-		Control.DrawLine(startx, starty, endx, endy, brushRef.Brush, pen.Thickness, strokeStyle);
+		Control.DrawLine(startx, starty, endx, endy, canvasBrush, pen.Thickness, strokeStyle);
 	}
 
 	public void DrawLines(Pen pen, IEnumerable<PointF> points)
@@ -195,10 +196,10 @@ public class GraphicsHandler : WidgetHandler<CanvasDrawingSession, Graphics>, Gr
 		builder.EndFigure(closed ? CanvasFigureLoop.Closed : CanvasFigureLoop.Open);
 		using var geometry = CanvasGeometry.CreatePath(builder);
 
-		using var brushRef = CreateBrushReference(pen.Brush);
+		var canvasBrush = GetBrush(pen.Brush);
 		using var strokeStyle = CreateStrokeStyle(pen);
 		using var offset = BeginStroke();
-		Control.DrawGeometry(geometry, brushRef.Brush, pen.Thickness, strokeStyle);
+		Control.DrawGeometry(geometry, canvasBrush, pen.Thickness, strokeStyle);
 	}
 
 	public void DrawPath(Pen pen, IGraphicsPath path)
@@ -206,10 +207,10 @@ public class GraphicsHandler : WidgetHandler<CanvasDrawingSession, Graphics>, Gr
 		var geometry = path.ControlObject as CanvasGeometry
 			?? throw new NotSupportedException("WinUI GraphicsPath drawing requires a Win2D CanvasGeometry-backed path handler.");
 
-		using var brushRef = CreateBrushReference(pen.Brush);
+		var canvasBrush = GetBrush(pen.Brush);
 		using var strokeStyle = CreateStrokeStyle(pen);
 		using var offset = BeginStroke();
-		Control.DrawGeometry(geometry, brushRef.Brush, pen.Thickness, strokeStyle);
+		Control.DrawGeometry(geometry, canvasBrush, pen.Thickness, strokeStyle);
 	}
 
 	public void DrawPolygon(Pen pen, IEnumerable<PointF> points)
@@ -219,10 +220,10 @@ public class GraphicsHandler : WidgetHandler<CanvasDrawingSession, Graphics>, Gr
 
 	public void DrawRectangle(Pen pen, float x, float y, float width, float height)
 	{
-		using var brushRef = CreateBrushReference(pen.Brush);
+		var canvasBrush = GetBrush(pen.Brush);
 		using var strokeStyle = CreateStrokeStyle(pen);
 		using var offset = BeginStroke();
-		Control.DrawRectangle(x, y, width, height, brushRef.Brush, pen.Thickness, strokeStyle);
+		Control.DrawRectangle(x, y, width, height, canvasBrush, pen.Thickness, strokeStyle);
 	}
 
 	public void DrawText(Font font, Brush brush, float x, float y, string text)
@@ -230,9 +231,16 @@ public class GraphicsHandler : WidgetHandler<CanvasDrawingSession, Graphics>, Gr
 		if (string.IsNullOrEmpty(text))
 			return;
 
-		using var brushRef = CreateBrushReference(brush);
-		using var layout = GetFontHandler(font).CreateTextLayout(Control, text, 0f, 0f);
-		Control.DrawTextLayout(layout, x, y, brushRef.Brush);
+		var canvasBrush = GetBrush(brush);
+		var fontHandler = GetFontHandler(font);
+		if (fontHandler.FontDecoration == FontDecoration.None)
+		{
+			// avoids creating a layout object, as only decorations need one
+			Control.DrawText(text, x, y, canvasBrush, fontHandler.TextFormat);
+			return;
+		}
+		using var layout = fontHandler.CreateTextLayout(Control, text, 0f, 0f);
+		Control.DrawTextLayout(layout, x, y, canvasBrush);
 	}
 
 	public void DrawText(FormattedText formattedText, PointF location)
@@ -240,17 +248,17 @@ public class GraphicsHandler : WidgetHandler<CanvasDrawingSession, Graphics>, Gr
 		if (formattedText.Handler is not FormattedTextHandler handler || string.IsNullOrEmpty(handler.Text))
 			return;
 
-		using var brushRef = CreateBrushReference(handler.ForegroundBrush);
+		var canvasBrush = GetBrush(handler.ForegroundBrush);
 		using var layout = handler.CreateLayout(Control);
-		Control.DrawTextLayout(layout, location.X, location.Y, brushRef.Brush);
+		Control.DrawTextLayout(layout, location.X, location.Y, canvasBrush);
 	}
 
 	static FontHandler GetFontHandler(Font font) => font?.Handler as FontHandler ?? (FontHandler)SystemFonts.Default().Handler;
 
 	public void FillEllipse(Brush brush, float x, float y, float width, float height)
 	{
-		using var brushRef = CreateBrushReference(brush);
-		Control.FillEllipse(x + width / 2f, y + height / 2f, width / 2f, height / 2f, brushRef.Brush);
+		var canvasBrush = GetBrush(brush);
+		Control.FillEllipse(x + width / 2f, y + height / 2f, width / 2f, height / 2f, canvasBrush);
 	}
 
 	public void FillPath(Brush brush, IGraphicsPath path)
@@ -258,8 +266,8 @@ public class GraphicsHandler : WidgetHandler<CanvasDrawingSession, Graphics>, Gr
 		var geometry = path.ControlObject as CanvasGeometry
 			?? throw new NotSupportedException("WinUI GraphicsPath filling requires a Win2D CanvasGeometry-backed path handler.");
 
-		using var brushRef = CreateBrushReference(brush);
-		Control.FillGeometry(geometry, brushRef.Brush);
+		var canvasBrush = GetBrush(brush);
+		Control.FillGeometry(geometry, canvasBrush);
 	}
 
 	public void FillPie(Brush brush, float x, float y, float width, float height, float startAngle, float sweepAngle)
@@ -276,14 +284,14 @@ public class GraphicsHandler : WidgetHandler<CanvasDrawingSession, Graphics>, Gr
 			return;
 
 		using var geometry = CanvasGeometry.CreatePolygon(Control, points.ToArray());
-		using var brushRef = CreateBrushReference(brush);
-		Control.FillGeometry(geometry, brushRef.Brush);
+		var canvasBrush = GetBrush(brush);
+		Control.FillGeometry(geometry, canvasBrush);
 	}
 
 	public void FillRectangle(Brush brush, float x, float y, float width, float height)
 	{
-		using var brushRef = CreateBrushReference(brush);
-		Control.FillRectangle(x, y, width, height, brushRef.Brush);
+		var canvasBrush = GetBrush(brush);
+		Control.FillRectangle(x, y, width, height, canvasBrush);
 	}
 
 	public void Flush()
@@ -416,16 +424,24 @@ public class GraphicsHandler : WidgetHandler<CanvasDrawingSession, Graphics>, Gr
 		Control.TextAntialiasing = CanvasTextAntialiasing.Auto;
 	}
 
-	BrushReference CreateBrushReference(Brush brush)
+	ICanvasBrush GetBrush(Brush brush)
 	{
 		if (brush.ControlObject is ICanvasBrush canvasBrush)
-			return new BrushReference(canvasBrush, null);
+			return canvasBrush;
+
+		if (brush.ControlObject is SolidBrushData solid)
+		{
+			// one brush recoloured for each call, as every Graphics method taking a color makes a temporary brush
+			var color = solid.Color.ToWinUI();
+			if (_solidBrush == null)
+				_solidBrush = new CanvasSolidColorBrush(Control, color);
+			else
+				_solidBrush.Color = color;
+			return _solidBrush;
+		}
 
 		if (brush.ControlObject is BrushData brushData)
-		{
-			var createdBrush = brushData.Create(Control);
-			return new BrushReference(createdBrush, createdBrush);
-		}
+			return brushData.Get(Control);
 
 		throw new NotSupportedException($"Brush type '{brush.GetType().Name}' is not supported by WinUI graphics.");
 	}
@@ -533,14 +549,11 @@ public class GraphicsHandler : WidgetHandler<CanvasDrawingSession, Graphics>, Gr
 			ResetClip();
 			_renderTarget?.Dispose();
 			_renderTarget = null;
+			_solidBrush?.Dispose();
+			_solidBrush = null;
 		}
 
 		base.Dispose(disposing);
-	}
-
-	readonly record struct BrushReference(ICanvasBrush Brush, IDisposable? Disposable) : IDisposable
-	{
-		public void Dispose() => Disposable?.Dispose();
 	}
 }
 

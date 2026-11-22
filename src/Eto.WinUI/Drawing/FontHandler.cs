@@ -16,6 +16,8 @@ public class FontHandler : WidgetHandler<Font>, Font.IHandler
 	FontFamily? _family;
 	FontTypeface? _typeface;
 	CanvasFontFace? _face;
+	CanvasTextFormat? _textFormat;
+	readonly object _textFormatSync = new();
 
 	public FontHandler()
 	{
@@ -163,11 +165,34 @@ public class FontHandler : WidgetHandler<Font>, Font.IHandler
 		};
 	}
 
+	/// <summary>Gets a shared Win2D text format for this font, which must not be modified or disposed.</summary>
+	public CanvasTextFormat TextFormat
+	{
+		get
+		{
+			// created once, as making WinRT objects for every string drawn forces frequent full GCs
+			lock (_textFormatSync)
+				return _textFormat ??= CreateTextFormat();
+		}
+	}
+
+	protected override void Dispose(bool disposing)
+	{
+		if (disposing)
+		{
+			lock (_textFormatSync)
+			{
+				_textFormat?.Dispose();
+				_textFormat = null;
+			}
+		}
+		base.Dispose(disposing);
+	}
+
 	/// <summary>Creates a Win2D text layout for this font, including its decorations.</summary>
 	public CanvasTextLayout CreateTextLayout(ICanvasResourceCreator creator, string text, float width, float height)
 	{
-		using var format = CreateTextFormat();
-		var layout = new CanvasTextLayout(creator, text, format, width, height);
+		var layout = new CanvasTextLayout(creator, text, TextFormat, width, height);
 		if (FontDecoration.HasFlag(FontDecoration.Underline))
 			layout.SetUnderline(0, text.Length, true);
 		if (FontDecoration.HasFlag(FontDecoration.Strikethrough))
