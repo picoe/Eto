@@ -581,7 +581,7 @@ public abstract partial class WinUIFrameworkElement<TControl, TWidget, TCallback
 			GetPressedMouseButtons(point.Properties),
 			GetModifierKeys(e.KeyModifiers),
 			point.Position.ToEto(),
-			new SizeF(0, point.Properties.MouseWheelDelta / WinUIConversions.WheelDelta),
+			Controls.GestureHelper.GetWheelDelta(point.Properties),
 			GetPressure(point));
 	}
 
