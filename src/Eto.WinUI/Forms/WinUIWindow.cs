@@ -36,6 +36,7 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 	WindowState _lastReportedState;
 	bool _enabled = true;
 	bool _autoSize;
+	bool? _showShadow;
 	bool _resizable = true;
 	bool _maximizable = true;
 	bool _minimizable = true;
@@ -337,7 +338,16 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 
 	public float LogicalPixelSize => Scale;
 
-	public bool ShowShadow { get; set; } = true;
+	public bool ShowShadow
+	{
+		// like the other Windows platforms, only borderless windows have a choice
+		get => _showShadow ?? _windowStyle != WindowStyle.None;
+		set
+		{
+			_showShadow = value;
+			SetFrameAttributes();
+		}
+	}
 
 	public bool MovableByWindowBackground { get; set; }
 
@@ -355,7 +365,31 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 	public override Color BackgroundColor
 	{
 		get => _rootGrid.Background.ToEtoColor();
-		set => _rootGrid.Background = value.ToWinUIBrush();
+		set
+		{
+			_rootGrid.Background = value.ToWinUIBrush();
+			// the window itself is opaque unless its backdrop is see-through
+			if (value.A < 1)
+				Control.SystemBackdrop ??= new TransparentBackdrop();
+			else if (Control.SystemBackdrop is TransparentBackdrop)
+				Control.SystemBackdrop = null;
+			SetFrameAttributes();
+		}
+	}
+
+	class TransparentBackdrop : muxm.SystemBackdrop
+	{
+		protected override void OnTargetConnected(Microsoft.UI.Composition.ICompositionSupportsSystemBackdrop connectedTarget, mux.XamlRoot xamlRoot)
+		{
+			base.OnTargetConnected(connectedTarget, xamlRoot);
+			connectedTarget.SystemBackdrop = WindowNativeMethods.SystemCompositor.CreateColorBrush(wu.Color.FromArgb(0, 0, 0, 0));
+		}
+
+		protected override void OnTargetDisconnected(Microsoft.UI.Composition.ICompositionSupportsSystemBackdrop disconnectedTarget)
+		{
+			base.OnTargetDisconnected(disconnectedTarget);
+			disconnectedTarget.SystemBackdrop = null;
+		}
 	}
 
 	public override bool Enabled
@@ -958,6 +992,41 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 		presenter.IsMinimizable = _minimizable && _windowStyle == WindowStyle.Default;
 		presenter.IsAlwaysOnTop = _topmost;
 		_titleBar.Visibility = hasBorder ? mux.Visibility.Visible : mux.Visibility.Collapsed;
+		SetFrameAttributes();
+	}
+
+	void SetFrameAttributes()
+	{
+		if (_closed || IsAttached)
+			return;
+		var hwnd = NativeHandle;
+		var borderless = _windowStyle == WindowStyle.None;
+		var transparent = Control.SystemBackdrop is TransparentBackdrop;
+		if (borderless)
+		{
+			// the presenter leaves a dialog frame on borderless windows, which draws an edge and keeps a minimum width
+			var style = WindowNativeMethods.GetWindowLongPtr(hwnd, WindowNativeMethods.GWL_STYLE).ToInt64();
+			var frameless = style & ~(WindowNativeMethods.WS_BORDER | WindowNativeMethods.WS_DLGFRAME | WindowNativeMethods.WS_THICKFRAME);
+			if (frameless != style)
+			{
+				WindowNativeMethods.SetWindowLongPtr(hwnd, WindowNativeMethods.GWL_STYLE, (IntPtr)frameless);
+				WindowNativeMethods.SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, WindowNativeMethods.SWP_FRAMECHANGED | WindowNativeMethods.SWP_NOMOVE
+					| WindowNativeMethods.SWP_NOSIZE | WindowNativeMethods.SWP_NOZORDER | WindowNativeMethods.SWP_NOACTIVATE);
+			}
+		}
+		var border = borderless ? WindowNativeMethods.DWMWA_COLOR_NONE : WindowNativeMethods.DWMWA_COLOR_DEFAULT;
+		WindowNativeMethods.DwmSetWindowAttribute(hwnd, WindowNativeMethods.DWMWA_BORDER_COLOR, ref border, sizeof(int));
+
+		// a frameless window only gets a shadow when the system draws its (1px) frame, and see-through ones
+		// need the frame over the whole window so what's behind shows through
+		var shadow = borderless && ShowShadow && !transparent;
+		var policy = shadow ? WindowNativeMethods.DWMNCRP_ENABLED : WindowNativeMethods.DWMNCRP_USEWINDOWSTYLE;
+		WindowNativeMethods.DwmSetWindowAttribute(hwnd, WindowNativeMethods.DWMWA_NCRENDERING_POLICY, ref policy, sizeof(int));
+		if (borderless || transparent)
+		{
+			var margins = new WindowNativeMethods.MARGINS(transparent ? -1 : shadow ? 1 : 0);
+			WindowNativeMethods.DwmExtendFrameIntoClientArea(hwnd, ref margins);
+		}
 	}
 
 	void SetOpacity()
