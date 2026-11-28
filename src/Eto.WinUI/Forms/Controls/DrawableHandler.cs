@@ -14,6 +14,9 @@ namespace Eto.WinUI.Forms.Controls;
 public class DrawableHandler : WinUIBorderedContainer<CanvasControl, Drawable, Drawable.ICallback>, Drawable.IHandler
 {
 	private Eto.Forms.Control? _content;
+	// the canvas paints the whole area and the content sits on top, as the canvas can't host children itself
+	readonly Microsoft.UI.Xaml.Controls.Grid _surface = new();
+	readonly Border _contentHost = new();
 
 	public bool SupportsCreateGraphics => false;
 
@@ -31,14 +34,14 @@ public class DrawableHandler : WinUIBorderedContainer<CanvasControl, Drawable, D
 			if (_content != value)
 			{
 				_content = value;
-				Control.Content = value.ToNative();
+				_contentHost.Child = value.ToNative();
 			}
 		}
 	}
 	public override Padding Padding
 	{
-		get => Control.Padding.ToEto();
-		set => Control.Padding = value.ToWinUI();
+		get => _contentHost.Padding.ToEto();
+		set => _contentHost.Padding = value.ToWinUI();
 	}
 
 	public override Size ClientSize
@@ -70,12 +73,17 @@ public class DrawableHandler : WinUIBorderedContainer<CanvasControl, Drawable, D
 		// before its window was shown, after which Win2D never redraws (microsoft/Win2D#700). So the canvas is only
 		// ever added to a live tree.
 		var border = (ContentControl)ContainerControl;
-		border.Content = null;
-		border.Loaded += (s, e) => border.Content = Control;
+		_surface.Children.Add(_contentHost);
+		border.Content = _surface;
+		border.Loaded += (s, e) =>
+		{
+			if (!_surface.Children.Contains(Control))
+				_surface.Children.Insert(0, Control);
+		};
 		border.Unloaded += (s, e) =>
 		{
 			if (!border.IsLoaded)
-				border.Content = null;
+				_surface.Children.Remove(Control);
 		};
 
 		Control.Draw += (s, e) =>
