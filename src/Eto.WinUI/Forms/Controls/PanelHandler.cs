@@ -19,7 +19,19 @@ public class EtoContentControl : muc.ContentControl
 
 	protected override wf.Size MeasureOverride(wf.Size availableSize)
 	{
-		return Handler?.MeasureOverride(availableSize, base.MeasureOverride) ?? base.MeasureOverride(availableSize);
+		return Handler?.MeasureOverride(availableSize, MeasureContent) ?? MeasureContent(availableSize);
+	}
+
+	wf.Size MeasureContent(wf.Size availableSize)
+	{
+		// the template, and with it the padding, is only applied once it's loaded, so add it when measured before then
+		var padding = Padding;
+		if (padding == default || (muxm.VisualTreeHelper.GetChildrenCount(this) > 0 && muxm.VisualTreeHelper.GetChild(this, 0) is muc.Border root && root.Padding == padding))
+			return base.MeasureOverride(availableSize);
+		var horizontal = padding.Left + padding.Right;
+		var vertical = padding.Top + padding.Bottom;
+		var size = base.MeasureOverride(new wf.Size(Math.Max(0, availableSize.Width - horizontal), Math.Max(0, availableSize.Height - vertical)));
+		return new wf.Size(size.Width + horizontal, size.Height + vertical);
 	}
 }
 

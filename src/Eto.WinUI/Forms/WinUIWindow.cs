@@ -521,30 +521,9 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 			double.IsNaN(user.Height) ? double.PositiveInfinity : Math.Max(0, user.Height - nonClient.Height));
 		_root.Measure(available);
 		var desired = _root.DesiredSize;
-		if (!_root.IsLoaded && IsPaddingMissing())
-		{
-			var padding = Padding;
-			desired = new sw.Size(desired.Width + padding.Horizontal, desired.Height + padding.Vertical);
-		}
 		return new SizeF(
 			double.IsNaN(user.Width) ? (float)desired.Width + nonClient.Width : (float)user.Width,
 			double.IsNaN(user.Height) ? (float)desired.Height + nonClient.Height : (float)user.Height);
-	}
-
-	// the padding is template bound, which only takes effect once it's loaded
-	bool IsPaddingMissing()
-	{
-		var border = _content as Controls.EtoContentControl
-			?? (_content as muc.Panel)?.Children.OfType<Controls.EtoContentControl>().FirstOrDefault();
-		if (border == null)
-			return false;
-		var padding = border.Padding;
-		if (padding == default)
-			return false;
-		var templateRoot = border.ApplyTemplate() || muxm.VisualTreeHelper.GetChildrenCount(border) > 0
-			? muxm.VisualTreeHelper.GetChild(border, 0) as muc.Border
-			: null;
-		return templateRoot == null || templateRoot.Padding != padding;
 	}
 
 	void SizeToContent()

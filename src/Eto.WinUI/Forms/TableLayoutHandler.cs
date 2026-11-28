@@ -130,11 +130,8 @@ public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.
 			for (int x = 0; x < cols; x++)
 				Control.Children.Add(EmptyCell(x, y));
 
-		if (Widget.Loaded)
-		{
-			// happens with a blank TableLayout, or if populated during Load event.
-			SetupGrid();
-		}
+		// set up now rather than when loaded, so it measures correctly before it's shown
+		SetupGrid();
 
 		Control.LayoutUpdated += Control_LayoutUpdated;
 	}
@@ -294,17 +291,11 @@ public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.
 		if (columnScale == null)
 			return;
 		columnScale[column] = scale;
-		if (Widget.Loaded)
-		{
-			var lastScale = lastColumnScale;
-			lastColumnScale = columnScale.Any(r => r) ? -1 : columnScale.Length - 1;
-			Control.ColumnDefinitions[column].Width = GetColumnWidth(column);
-			if (lastScale != lastColumnScale)
-			{
-				Control.ColumnDefinitions[columnScale.Length - 1].Width = GetColumnWidth(columnScale.Length - 1);
-			}
-			//SetScale();
-		}
+		var lastScale = lastColumnScale;
+		lastColumnScale = columnScale.Any(r => r) ? -1 : columnScale.Length - 1;
+		Control.ColumnDefinitions[column].Width = GetColumnWidth(column);
+		if (lastScale != lastColumnScale)
+			Control.ColumnDefinitions[columnScale.Length - 1].Width = GetColumnWidth(columnScale.Length - 1);
 	}
 
 	public bool GetColumnScale(int column)
@@ -315,17 +306,11 @@ public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.
 	public void SetRowScale(int row, bool scale)
 	{
 		rowScale[row] = scale;
-		if (Widget.Loaded)
-		{
-			var lastScale = lastRowScale;
-			lastRowScale = rowScale.Any(r => r) ? -1 : rowScale.Length - 1;
-			Control.RowDefinitions[row].Height = GetRowHeight(row);
-			if (lastScale != lastRowScale)
-			{
-				Control.RowDefinitions[rowScale.Length - 1].Height = GetRowHeight(rowScale.Length - 1);
-			}
-			//SetScale();
-		}
+		var lastScale = lastRowScale;
+		lastRowScale = rowScale.Any(r => r) ? -1 : rowScale.Length - 1;
+		Control.RowDefinitions[row].Height = GetRowHeight(row);
+		if (lastScale != lastRowScale)
+			Control.RowDefinitions[rowScale.Length - 1].Height = GetRowHeight(rowScale.Length - 1);
 	}
 
 	public bool GetRowScale(int row)
@@ -339,7 +324,7 @@ public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.
 		set
 		{
 			spacing = value;
-			SetMargins();
+			SetMargins(true);
 		}
 	}
 
@@ -383,11 +368,7 @@ public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.
 			controls[x, y] = child;
 			control.SetValue(muc.Grid.ColumnProperty, x);
 			control.SetValue(muc.Grid.RowProperty, y);
-			if (Widget.Loaded)
-			{
-				SetMargins(control, x, y);
-				//SetScale(handler, x, y);
-			}
+			SetMargins(control, x, y);
 			Control.Children.Add(control);
 		}
 		//OnChildPreferredSizeUpdated();
@@ -409,11 +390,7 @@ public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.
 
 		control.SetValue(muc.Grid.ColumnProperty, x);
 		control.SetValue(muc.Grid.RowProperty, y);
-		if (Widget.Loaded)
-		{
-			SetMargins(control, x, y);
-			//SetScale(handler, x, y);
-		}
+		SetMargins(control, x, y);
 		controls[x, y] = child;
 		//OnChildPreferredSizeUpdated();
 	}
