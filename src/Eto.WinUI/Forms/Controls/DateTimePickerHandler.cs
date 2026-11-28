@@ -29,6 +29,7 @@ public class DateTimePickerHandler : WinUIBorderedControl<muc.Grid, DateTimePick
 	DateTime? _minimum;
 	DateTime? _maximum;
 	DateTime? _lastReportedValue;
+	CultureInfo? _culture;
 	int _suppressValueChanged;
 
 	protected override bool PreventUserResize => true;
@@ -155,6 +156,21 @@ public class DateTimePickerHandler : WinUIBorderedControl<muc.Grid, DateTimePick
 		}
 	}
 
+	public CultureInfo Culture
+	{
+		get => _culture ?? CultureInfo.CurrentCulture;
+		set
+		{
+			_culture = value;
+			// the calendar takes its month and day names from its language
+			if (value != null)
+				_datePicker.Language = value.IetfLanguageTag;
+			else
+				_datePicker.ClearValue(mux.FrameworkElement.LanguageProperty);
+			SyncControlsFromValue();
+		}
+	}
+
 	public DateTimePickerMode Mode
 	{
 		get => _mode;
@@ -253,13 +269,13 @@ public class DateTimePickerHandler : WinUIBorderedControl<muc.Grid, DateTimePick
 		}
 	}
 
-	static string FormatTimeText(DateTime? value)
+	string FormatTimeText(DateTime? value)
 	{
 		if (value == null)
 			return string.Empty;
 
-		var format = CultureInfo.CurrentUICulture.DateTimeFormat;
-		return value.Value.ToString(format.LongTimePattern, CultureInfo.CurrentUICulture);
+		var culture = Culture;
+		return value.Value.ToString(culture.DateTimeFormat.LongTimePattern, culture);
 	}
 
 	DateTime? Clamp(DateTime? value)
@@ -345,14 +361,15 @@ public class DateTimePickerHandler : WinUIBorderedControl<muc.Grid, DateTimePick
 		}
 	}
 
-	static TimeSpan? ParseTime(string? text)
+	TimeSpan? ParseTime(string? text)
 	{
 		if (string.IsNullOrWhiteSpace(text))
 			return null;
 
-		if (DateTime.TryParse(text, CultureInfo.CurrentUICulture, DateTimeStyles.NoCurrentDateDefault, out var dateTime))
+		var culture = Culture;
+		if (DateTime.TryParse(text, culture, DateTimeStyles.NoCurrentDateDefault, out var dateTime))
 			return dateTime.TimeOfDay;
-		if (TimeSpan.TryParse(text, CultureInfo.CurrentUICulture, out var time))
+		if (TimeSpan.TryParse(text, culture, out var time))
 			return time;
 		return null;
 	}
