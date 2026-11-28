@@ -658,6 +658,7 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 		_root.Content = _rootGrid;
 		_root.LostFocus += Root_LostFocus;
 		_root.Loaded += Root_Loaded;
+		_root.PreviewKeyDown += Root_PreviewKeyDownTab;
 		Control.Content = _root;
 		ApplicationHandler.ApplyTheme(this, ApplicationHandler.ElementTheme);
 	}
@@ -926,6 +927,13 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 		var args = e.ToEto(KeyEventType.KeyDown);
 		if (args.KeyData != Keys.None)
 			Callback.OnPreviewKeyDown(Widget, new KeyMonitorEventArgs(args.KeyData, KeyEventType.KeyDown));
+	}
+
+	// done when Tab is pressed so it picks up any change to the controls or their TabIndex
+	void Root_PreviewKeyDownTab(object sender, mux.Input.KeyRoutedEventArgs e)
+	{
+		if (e.Key == Windows.System.VirtualKey.Tab)
+			TabOrder.Update(Widget);
 	}
 
 	void Root_PreviewKeyUp(object sender, mux.Input.KeyRoutedEventArgs e)
