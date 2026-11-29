@@ -27,14 +27,15 @@ sealed class MatrixHandler : Matrix.IHandler
 		set => ControlObject = value;
 	}
 
-	public float[] Elements => [Matrix.M11, Matrix.M21, Matrix.M12, Matrix.M22, Matrix.M31, Matrix.M32];
+	// Eto's yx/xy are System.Numerics' M12/M21, which uses row vectors (x' = M11*x + M21*y + M31)
+	public float[] Elements => [Matrix.M11, Matrix.M12, Matrix.M21, Matrix.M22, Matrix.M31, Matrix.M32];
 
-	public float Xx { get => Matrix.M11; set => SetMatrix(m => m.M11 = value); }
-	public float Yx { get => Matrix.M21; set => SetMatrix(m => m.M21 = value); }
-	public float Xy { get => Matrix.M12; set => SetMatrix(m => m.M12 = value); }
-	public float Yy { get => Matrix.M22; set => SetMatrix(m => m.M22 = value); }
-	public float X0 { get => Matrix.M31; set => SetMatrix(m => m.M31 = value); }
-	public float Y0 { get => Matrix.M32; set => SetMatrix(m => m.M32 = value); }
+	public float Xx { get => Matrix.M11; set => SetMatrix((ref Matrix3x2 m) => m.M11 = value); }
+	public float Yx { get => Matrix.M12; set => SetMatrix((ref Matrix3x2 m) => m.M12 = value); }
+	public float Xy { get => Matrix.M21; set => SetMatrix((ref Matrix3x2 m) => m.M21 = value); }
+	public float Yy { get => Matrix.M22; set => SetMatrix((ref Matrix3x2 m) => m.M22 = value); }
+	public float X0 { get => Matrix.M31; set => SetMatrix((ref Matrix3x2 m) => m.M31 = value); }
+	public float Y0 { get => Matrix.M32; set => SetMatrix((ref Matrix3x2 m) => m.M32 = value); }
 
 	public void Create()
 	{
@@ -43,7 +44,7 @@ sealed class MatrixHandler : Matrix.IHandler
 
 	public void Create(float xx, float yx, float xy, float yy, float x0, float y0)
 	{
-		Matrix = new Matrix3x2(xx, xy, yx, yy, x0, y0);
+		Matrix = new Matrix3x2(xx, yx, xy, yy, x0, y0);
 	}
 
 	public void Rotate(float angle)
@@ -109,10 +110,12 @@ sealed class MatrixHandler : Matrix.IHandler
 	{
 	}
 
-	void SetMatrix(Action<Matrix3x2> updater)
+	delegate void MatrixUpdater(ref Matrix3x2 matrix);
+
+	void SetMatrix(MatrixUpdater updater)
 	{
 		var matrix = Matrix;
-		updater(matrix);
+		updater(ref matrix);
 		Matrix = matrix;
 	}
 }
