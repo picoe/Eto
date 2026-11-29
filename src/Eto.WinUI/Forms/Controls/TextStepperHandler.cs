@@ -7,7 +7,8 @@ public class TextStepperHandler : WinUIControl<EtoButtonSpinner, TextStepper, Te
 {
 	readonly EtoTextBox _textBox;
 	bool _suppressNativeTextChanging;
-	bool _suppressNativeTextChanged;
+	// WinUI raises TextChanged asynchronously, so this keeps a programmatic change from being reported twice
+	string _lastText = string.Empty;
 
 	public TextStepperHandler()
 	{
@@ -103,15 +104,17 @@ public class TextStepperHandler : WinUIControl<EtoButtonSpinner, TextStepper, Te
 			try
 			{
 				_suppressNativeTextChanging = true;
-				_suppressNativeTextChanged = true;
 				_textBox.Text = value;
 			}
 			finally
 			{
 				_suppressNativeTextChanging = false;
-				_suppressNativeTextChanged = false;
 			}
+			// WinUI moves the caret to the start
+			if (AutoSelectMode == AutoSelectMode.Never)
+				_textBox.Select(value.Length, 0);
 
+			_lastText = value;
 			Callback.OnTextChanged(Widget, EventArgs.Empty);
 		}
 	}
@@ -156,7 +159,6 @@ public class TextStepperHandler : WinUIControl<EtoButtonSpinner, TextStepper, Te
 	{
 		base.Initialize();
 		_textBox.TextChanged += TextBox_TextChanged;
-		_textBox.TextChanging += TextBox_TextChanging;
 		_textBox.BeforeTextChanging += TextBox_BeforeTextChanging;
 		_textBox.KeyDown += TextBox_KeyDown;
 		Control.Spin += Control_Spin;
@@ -166,35 +168,27 @@ public class TextStepperHandler : WinUIControl<EtoButtonSpinner, TextStepper, Te
 
 	bool HandleProgrammaticTextChanging(string newText)
 	{
-		if (!IsEventHandled(TextBox.TextChangingEvent))
-			return true;
-
-		var args = new TextChangingEventArgs(_textBox.Text, newText, false);
+		var args = new TextChangingEventArgs(_textBox.Text, newText, TextChangeSource.Programmatic);
 		Callback.OnTextChanging(Widget, args);
 		return !args.Cancel;
 	}
 
 	void TextBox_BeforeTextChanging(muc.TextBox sender, muc.TextBoxBeforeTextChangingEventArgs args)
 	{
-		if (_suppressNativeTextChanging || !IsEventHandled(TextBox.TextChangingEvent))
+		if (_suppressNativeTextChanging)
 			return;
 
-		var etoArgs = new TextChangingEventArgs(_textBox.Text, args.NewText, true);
+		var etoArgs = new TextChangingEventArgs(_textBox.Text, args.NewText, TextChangeSource.Unknown);
 		Callback.OnTextChanging(Widget, etoArgs);
 		args.Cancel = etoArgs.Cancel;
 	}
 
-	void TextBox_TextChanging(muc.TextBox sender, muc.TextBoxTextChangingEventArgs args)
-	{
-		if (_suppressNativeTextChanging || !IsEventHandled(TextBox.TextChangingEvent))
-			return;
-	}
-
 	void TextBox_TextChanged(object sender, muc.TextChangedEventArgs e)
 	{
-		if (_suppressNativeTextChanged)
+		var text = _textBox.Text;
+		if (text == _lastText)
 			return;
-
+		_lastText = text;
 		Callback.OnTextChanged(Widget, EventArgs.Empty);
 	}
 
