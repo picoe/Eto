@@ -7,7 +7,11 @@ public abstract class WinUIContainer<TControl, TWidget, TCallback> : WinUIFramew
 	where TWidget : Container
 	where TCallback : Container.ICallback
 {
-	public virtual Size ClientSize { get; set; }
+	public virtual Size ClientSize
+	{
+		get => Size;
+		set => Size = value;
+	}
 	public virtual bool RecurseToChildren => true;
 	public override IEnumerable<Control> VisualControls => Widget.Controls;
 
@@ -52,7 +56,11 @@ public abstract class WinUIBorderedContainer<TControl, TWidget, TCallback> : Win
 	where TWidget : Container
 	where TCallback : Container.ICallback
 {
-	public virtual Size ClientSize { get; set; }
+	public virtual Size ClientSize
+	{
+		get => Size;
+		set => Size = value;
+	}
 	public virtual bool RecurseToChildren => true;
 	public override IEnumerable<Control> VisualControls => Widget.Controls;
 

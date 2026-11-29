@@ -62,6 +62,17 @@ public class PanelHandler : WinUIContainer<EtoContentControl, Panel, Panel.ICall
 		get => Control.GetMinSize().ToEtoSize();
 		set => Control.SetMinSize(value);
 	}
+
+	public override Size ClientSize
+	{
+		get
+		{
+			var size = Size;
+			return size.Width < 0 || size.Height < 0 ? size : Size.Max(Size.Empty, size - Padding.Size);
+		}
+		set => Size = value.Width < 0 || value.Height < 0 ? value : value + Padding.Size;
+	}
+
 	public override mux.FrameworkElement ContainerControl => Control;
 
 	public override Color BackgroundColor
