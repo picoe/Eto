@@ -12,7 +12,7 @@ public interface IWinUIWindow
 	mui.FrameworkElement ContainerControl { get; }
 }
 
-public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TWidget, TCallback>, Window.IHandler, IWinUIWindow//, IInputBindingHost
+public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TWidget, TCallback>, Window.IHandler, IWinUIWindow, ITrackedWindow//, IInputBindingHost
 	where TControl : mui.Window
 	where TWidget : Window
 	where TCallback : Window.ICallback
@@ -579,6 +579,16 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 
 	protected override TControl CreateControl() => (TControl)new mui.Window();
 
+	bool _closingForShutdown;
+
+	mui.Window ITrackedWindow.Window => Control;
+
+	// a window left hidden can't keep the app from quitting by cancelling its close
+	void ITrackedWindow.CloseForShutdown()
+	{
+		_closingForShutdown = true;
+		Close();
+	}
 
 	public void BringToFront()
 	{
@@ -649,6 +659,8 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 		// a native window wrapped by WinUIHelpers.ToEtoWindow keeps its own content
 		if (IsAttached)
 			return;
+
+		WinUIWindowTracker.Add(this);
 
 		// the system draws the title bar, as WinUI leaks GDI objects for every window extended into it, which soon
 		// exhausts the process's quota for an app that opens and closes many windows
@@ -877,7 +889,7 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 		var closing = new CancelEventArgs();
 		if (!Widget.IsDisposed)
 			Callback.OnClosing(Widget, closing);
-		if (closing.Cancel)
+		if (closing.Cancel && !_closingForShutdown)
 		{
 			args.Handled = true;
 			return;
@@ -885,12 +897,17 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 		_windowState = WindowState;
 		_closed = true;
 		_isActive = false;
+		WinUIWindowTracker.Remove(this);
 		// Windows destroys owned windows with their owner without WinUI knowing, so close them properly first
 		foreach (var owned in Application.Instance?.Windows.Where(r => r.Owner == Widget).ToList() ?? [])
 			owned.Close();
-		// WinUI quits when its last window closes, which would never happen with the hidden measuring window open
+		// WinUI quits when its last window closes, which would never happen with the hidden measuring window, or a
+		// window that was never shown or was hidden, still open
 		if (Widget == Application.Instance?.MainForm)
+		{
 			MeasureHost.Shutdown();
+			WinUIWindowTracker.CloseHidden(this);
+		}
 		OnClosed();
 		Callback.OnClosed(Widget, EventArgs.Empty);
 	}
@@ -1078,5 +1095,46 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 		_cloaked = cloaked;
 		int value = cloaked ? 1 : 0;
 		WindowNativeMethods.DwmSetWindowAttribute(NativeHandle, WindowNativeMethods.DWMWA_CLOAK, ref value, sizeof(int));
+	}
+}
+
+interface ITrackedWindow
+{
+	mui.Window Window { get; }
+	void CloseForShutdown();
+}
+
+/// <summary>Keeps track of the windows Eto creates, so ones that aren't showing can be closed with the main form.</summary>
+static class WinUIWindowTracker
+{
+	static readonly List<WeakReference<ITrackedWindow>> s_windows = new();
+
+	public static void Add(ITrackedWindow window)
+	{
+		s_windows.RemoveAll(r => !r.TryGetTarget(out _));
+		s_windows.Add(new WeakReference<ITrackedWindow>(window));
+	}
+
+	// a closed window can stay alive long after, and touching it throws
+	public static void Remove(ITrackedWindow window) => s_windows.RemoveAll(r => !r.TryGetTarget(out var w) || ReferenceEquals(w, window));
+
+	/// <summary>Closes the windows that were never shown or are hidden, except the specified one.</summary>
+	public static void CloseHidden(ITrackedWindow except)
+	{
+		foreach (var reference in s_windows.ToList())
+		{
+			if (!reference.TryGetTarget(out var window) || ReferenceEquals(window, except))
+				continue;
+			try
+			{
+				if (!window.Window.Visible)
+					window.CloseForShutdown();
+			}
+			catch (System.Runtime.InteropServices.COMException)
+			{
+				// already closed
+			}
+		}
+		s_windows.RemoveAll(r => !r.TryGetTarget(out var w) || ReferenceEquals(w, except));
 	}
 }
