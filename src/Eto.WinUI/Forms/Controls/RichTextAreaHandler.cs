@@ -2,6 +2,7 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using CommunityToolkit.WinUI;
 using mut = Microsoft.UI.Text;
 using Windows.Storage.Streams;
+using Win32FontNames = Eto.WinUI.Drawing.Win32FontNames;
 
 namespace Eto.WinUI.Forms.Controls;
 
@@ -241,21 +242,74 @@ public class RichTextAreaHandler : WinUIControl<muc.RichEditBox, RichTextArea, R
 		set => SetSelectionFormat(format => format.Strikethrough = ToFormatEffect(value));
 	}
 
+	public override Font Font
+	{
+		get => base.Font;
+		set
+		{
+			base.Font = value;
+			// used for text without its own format, such as when loading plain text
+			var format = Document.GetDefaultCharacterFormat();
+			ApplyFont(format, value ?? Eto.WinUI.Drawing.FontHandler.GetFont(Control));
+			Document.SetDefaultCharacterFormat(format);
+		}
+	}
+
+	// RichEditBox only knows DirectWrite families, so faces like "Arial Black" are set by their weight and stretch
+	static void ApplyFace(mut.ITextCharacterFormat format, Microsoft.Graphics.Canvas.Text.CanvasFontFace face)
+	{
+		var (name, bold, italic) = Win32FontNames.GetName(face);
+		format.Name = Eto.WinUI.Drawing.FontFamilyHandler.GetEnglish(face.FamilyNames) ?? name;
+		format.Bold = ToFormatEffect(bold);
+		format.Italic = ToFormatEffect(italic);
+		// after bold, which resets the weight
+		format.Weight = face.Weight.Weight;
+		format.FontStretch = face.Stretch;
+	}
+
+	static void ApplyFont(mut.ITextCharacterFormat format, Font font)
+	{
+		var face = Win32FontNames.GetFace(font);
+		if (face != null)
+			ApplyFace(format, face);
+		else
+		{
+			format.Name = font.FamilyName;
+			format.Bold = ToFormatEffect(font.Bold);
+			format.Italic = ToFormatEffect(font.Italic);
+		}
+		format.Size = font.Size;
+		format.Underline = ToUnderline(font.Underline);
+		format.Strikethrough = ToFormatEffect(font.Strikethrough);
+	}
+
+	// RTF can also name fonts by their Win32 family, e.g. "Arial Black", which RichEditBox keeps as is
+	static Microsoft.Graphics.Canvas.Text.CanvasFontFace? FindFace(mut.ITextCharacterFormat format)
+	{
+		var italic = IsOn(format.Italic);
+		return Win32FontNames.FindFamilyFace(format.Name, format.Weight, format.FontStretch, italic)
+			?? Win32FontNames.FindFace(format.Name, IsOn(format.Bold), italic);
+	}
+
 	public Font SelectionFont
 	{
 		get
 		{
 			var format = Document.Selection.CharacterFormat;
-			var style = FontStyle.None;
-			if (IsOn(format.Bold))
-				style |= FontStyle.Bold;
-			if (IsOn(format.Italic))
-				style |= FontStyle.Italic;
 			var decoration = FontDecoration.None;
 			if (IsUnderline(format.Underline))
 				decoration |= FontDecoration.Underline;
 			if (IsOn(format.Strikethrough))
 				decoration |= FontDecoration.Strikethrough;
+			var face = FindFace(format);
+			if (face != null)
+				return new Font(Win32FontNames.GetTypeface(face), format.Size, decoration);
+
+			var style = FontStyle.None;
+			if (IsOn(format.Bold))
+				style |= FontStyle.Bold;
+			if (IsOn(format.Italic))
+				style |= FontStyle.Italic;
 			return new Font(new SelectionFontHandler(format.Name, format.Size, style, decoration));
 		}
 		set
@@ -263,15 +317,7 @@ public class RichTextAreaHandler : WinUIControl<muc.RichEditBox, RichTextArea, R
 			if (value == null)
 				return;
 
-			SetSelectionFormat(format =>
-			{
-				format.Name = value.FamilyName;
-				format.Size = value.Size;
-				format.Bold = ToFormatEffect(value.Bold);
-				format.Italic = ToFormatEffect(value.Italic);
-				format.Underline = ToUnderline(value.Underline);
-				format.Strikethrough = ToFormatEffect(value.Strikethrough);
-			});
+			SetSelectionFormat(format => ApplyFont(format, value));
 		}
 	}
 
@@ -289,7 +335,12 @@ public class RichTextAreaHandler : WinUIControl<muc.RichEditBox, RichTextArea, R
 
 	public FontFamily SelectionFamily
 	{
-		get => new FontFamily(new SelectionFontFamilyHandler(Document.Selection.CharacterFormat.Name));
+		get
+		{
+			var format = Document.Selection.CharacterFormat;
+			var face = FindFace(format);
+			return face != null ? Win32FontNames.GetTypeface(face).Family : new FontFamily(new SelectionFontFamilyHandler(format.Name));
+		}
 		set
 		{
 			if (value == null)
@@ -303,6 +354,10 @@ public class RichTextAreaHandler : WinUIControl<muc.RichEditBox, RichTextArea, R
 		get
 		{
 			var format = Document.Selection.CharacterFormat;
+			var face = FindFace(format);
+			if (face != null)
+				return Win32FontNames.GetTypeface(face);
+
 			var family = new FontFamily(new SelectionFontFamilyHandler(format.Name));
 			var style = FontStyle.None;
 			if (IsOn(format.Bold))
@@ -317,6 +372,12 @@ public class RichTextAreaHandler : WinUIControl<muc.RichEditBox, RichTextArea, R
 				return;
 			SetSelectionFormat(format =>
 			{
+				var face = Win32FontNames.GetFace(value);
+				if (face != null)
+				{
+					ApplyFace(format, face);
+					return;
+				}
 				format.Name = value.Family?.Name ?? value.Name;
 				format.Bold = ToFormatEffect(value.Bold);
 				format.Italic = ToFormatEffect(value.Italic);
@@ -396,15 +457,7 @@ public class RichTextAreaHandler : WinUIControl<muc.RichEditBox, RichTextArea, R
 	{
 		if (font == null)
 			return;
-		SetRangeFormat(range, format =>
-		{
-			format.Name = font.FamilyName;
-			format.Size = font.Size;
-			format.Bold = ToFormatEffect(font.Bold);
-			format.Italic = ToFormatEffect(font.Italic);
-			format.Underline = ToUnderline(font.Underline);
-			format.Strikethrough = ToFormatEffect(font.Strikethrough);
-		});
+		SetRangeFormat(range, format => ApplyFont(format, font));
 	}
 
 	public void SetForeground(Range<int> range, Color color)
@@ -444,7 +497,43 @@ public class RichTextAreaHandler : WinUIControl<muc.RichEditBox, RichTextArea, R
 		randomAccessStream.Seek(0);
 		using var input = randomAccessStream.GetInputStreamAt(0);
 		using var source = input.AsStreamForRead();
-		source.CopyTo(stream);
+		if (format != RichTextAreaFormat.Rtf)
+		{
+			source.CopyTo(stream);
+			return;
+		}
+
+		// RTF is 8-bit, so Latin1 keeps every byte as it is
+		using var reader = new StreamReader(source, System.Text.Encoding.Latin1);
+		var rtf = RtfFontNames.Rewrite(reader.ReadToEnd(), GetRtfFontRuns());
+		var bytes = System.Text.Encoding.Latin1.GetBytes(rtf);
+		stream.Write(bytes, 0, bytes.Length);
+	}
+
+	// RichEdit only writes the DirectWrite family to RTF, so this finds the text using faces with a Win32 name of
+	// their own, like "Arial Black", to write them with that name instead
+	List<RtfFontRun> GetRtfFontRuns()
+	{
+		var runs = new List<RtfFontRun>();
+		var range = Document.GetRange(0, 0);
+		var length = range.StoryLength;
+		var position = 0;
+		while (position < length)
+		{
+			range.SetRange(position, position);
+			range.Expand(mut.TextRangeUnit.CharacterFormat);
+			if (range.EndPosition <= position)
+				break;
+			var face = FindFace(range.CharacterFormat);
+			if (face != null)
+			{
+				var (name, bold, _) = Win32FontNames.GetName(face);
+				if (!string.Equals(name, Eto.WinUI.Drawing.FontFamilyHandler.GetEnglish(face.FamilyNames), StringComparison.OrdinalIgnoreCase))
+					runs.Add(new RtfFontRun(range.StartPosition, range.EndPosition, name, bold));
+			}
+			position = range.EndPosition;
+		}
+		return runs;
 	}
 
 	public void Clear()
@@ -566,7 +655,8 @@ public class RichTextAreaHandler : WinUIControl<muc.RichEditBox, RichTextArea, R
 		public FontFamily Family => family;
 		public void Initialize() { }
 		public void HandleEvent(string id, bool defaultEvent = false) { }
-		public void Create(FontFamily family) => throw new NotSupportedException();
+		// called by the FontTypeface constructor
+		public void Create(FontFamily family) { }
 		public void Create(Stream stream) => throw new NotSupportedException();
 		public void Create(string fileName) => throw new NotSupportedException();
 		public bool HasCharacterRanges(IEnumerable<Range<int>> ranges) => true;
