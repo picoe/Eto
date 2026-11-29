@@ -804,6 +804,8 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 		Callback.OnLoadComplete(Widget, EventArgs.Empty);
 
 		SetCloaked(false);
+		// it can be activated before its content is loaded, when there's nothing to focus yet
+		EnsureFocus();
 		RaiseShown();
 	}
 
