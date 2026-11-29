@@ -70,12 +70,6 @@ public abstract class GridHandler<TWidget, TCallback> : WinUIFrameworkElement<ct
 
 	public override mux.FrameworkElement FocusControl => Control;
 
-	public override bool Enabled
-	{
-		get => Control.IsEnabled;
-		set => Control.IsEnabled = value;
-	}
-
 	public override Color BackgroundColor
 	{
 		get => Control.Background.ToEtoColor();
