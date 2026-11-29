@@ -5,6 +5,12 @@ namespace Eto.Test.UnitTests.Forms
 	[Handler(typeof(IHandler))]
 	public class StyledWidget : Widget
 	{
+		// registered here so any fixture can use it, regardless of which ran first in the process
+		static StyledWidget()
+		{
+			Platform.Instance.Add<IHandler>(() => new StyledWidgetHandler());
+		}
+
 		new IHandler Handler => (IHandler)base.Handler;
 
 		public bool SomeProperty
@@ -27,11 +33,6 @@ namespace Eto.Test.UnitTests.Forms
 	[TestFixture]
 	public class DefaultStyleProviderTests : TestBase
 	{
-		static DefaultStyleProviderTests()
-		{
-			Platform.Instance.Add<StyledWidget.IHandler>(() => new StyledWidgetHandler());
-		}
-
 		[Test, InvokeOnUI]
 		public void BaseClassShouldApplyDefault()
 		{
