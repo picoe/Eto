@@ -475,10 +475,11 @@ public class SplitterHandler : WinUIContainer<EtoGrid, Splitter, Splitter.ICallb
 	{
 		if (desired)
 		{
-			//var size = UserPreferredSize;
-			//var pick = Orientation == Orientation.Horizontal ? size.Width : size.Height;
-			//if (pick >= 0)
-			//	return pick - _splitterWidth;
+			// it can be laid out at another size first, e.g. stretched to the window before taking its own size
+			var size = UserPreferredSize;
+			var pick = Orientation == Orientation.Horizontal ? size.Width : size.Height;
+			if (pick >= 0)
+				return pick - _splitterWidth;
 		}
 		var width = Orientation == Orientation.Horizontal ? Control.ActualWidth : Control.ActualHeight;
 		if (double.IsNaN(width))
@@ -767,33 +768,33 @@ public class SplitterHandler : WinUIContainer<EtoGrid, Splitter, Splitter.ICallb
 			Control.RowDefinitions[2].MinHeight = _panel2MinimumSize;
 		}
 
-		if (_isLaidOut)
-		{
-			var available = this.GetAvailableSize();
-			// need to set the max height of resizing panel otherwise it can grow outside of window
-			if (Orientation == Orientation.Horizontal)
-			{
-				Control.ColumnDefinitions[0].MaxWidth = FixedPanel == SplitterFixedPanel.Panel1 ? Math.Max(0, available - Panel2MinimumSize) : double.PositiveInfinity;
-				Control.ColumnDefinitions[2].MaxWidth = FixedPanel == SplitterFixedPanel.Panel2 ? Math.Max(0, available - Panel1MinimumSize) : double.PositiveInfinity;
-				Control.RowDefinitions[0].MaxHeight = double.PositiveInfinity;
-				Control.RowDefinitions[2].MaxHeight = double.PositiveInfinity;
-			}
-			else
-			{
-				Control.ColumnDefinitions[0].MaxWidth = double.PositiveInfinity;
-				Control.ColumnDefinitions[2].MaxWidth = double.PositiveInfinity;
-				Control.RowDefinitions[0].MaxHeight = FixedPanel == SplitterFixedPanel.Panel1 ? Math.Max(0, available - Panel2MinimumSize) : double.PositiveInfinity;
-				Control.RowDefinitions[2].MaxHeight = FixedPanel == SplitterFixedPanel.Panel2 ? Math.Max(0, available - Panel1MinimumSize) : double.PositiveInfinity;
-			}
-		}
-		else
-		{
-			// need to set the max height of panel 2 otherwise it will grow beyond the bounds
-			Control.ColumnDefinitions[0].MaxWidth = double.PositiveInfinity;
-			Control.ColumnDefinitions[2].MaxWidth = double.PositiveInfinity;
-			Control.RowDefinitions[0].MaxHeight = double.PositiveInfinity;
-			Control.RowDefinitions[2].MaxHeight = double.PositiveInfinity;
-		}
+	}
+
+	public override sw.Size MeasureOverride(sw.Size constraint, Func<sw.Size, sw.Size> measure)
+	{
+		SetMaxSizes(Orientation == Orientation.Horizontal ? constraint.Width : constraint.Height);
+		return base.MeasureOverride(constraint, measure);
+	}
+
+	// The fixed panel needs a maximum so it can't grow outside the splitter. It comes from the space being measured
+	// for rather than the last size, so measuring for the preferred size isn't held back by a smaller size it had.
+	void SetMaxSizes(double length)
+	{
+		var available = _isLaidOut ? length - _splitterWidth : double.PositiveInfinity;
+		var max1 = FixedPanel == SplitterFixedPanel.Panel1 ? Math.Max(0, available - Panel2MinimumSize) : double.PositiveInfinity;
+		var max2 = FixedPanel == SplitterFixedPanel.Panel2 ? Math.Max(0, available - Panel1MinimumSize) : double.PositiveInfinity;
+		var horizontal = Orientation == Orientation.Horizontal;
+		// only set when changed, as setting them invalidates the measure
+		SetMax(Control.ColumnDefinitions[0], muc.ColumnDefinition.MaxWidthProperty, horizontal ? max1 : double.PositiveInfinity);
+		SetMax(Control.ColumnDefinitions[2], muc.ColumnDefinition.MaxWidthProperty, horizontal ? max2 : double.PositiveInfinity);
+		SetMax(Control.RowDefinitions[0], muc.RowDefinition.MaxHeightProperty, horizontal ? double.PositiveInfinity : max1);
+		SetMax(Control.RowDefinitions[2], muc.RowDefinition.MaxHeightProperty, horizontal ? double.PositiveInfinity : max2);
+	}
+
+	static void SetMax(mux.DependencyObject definition, mux.DependencyProperty property, double value)
+	{
+		if (!Equals(definition.GetValue(property), value))
+			definition.SetValue(property, value);
 	}
 
 	public int Panel1MinimumSize
