@@ -52,6 +52,13 @@ public class RadioButtonHandler : WinUIControl<muc.RadioButton, RadioButton, Rad
 
 	RadioButton? _controller;
 	bool _settingGroup;
+	// WinUI only unchecks the rest of a group in a live tree, so the group is also tracked here
+	List<RadioButtonHandler> _group;
+
+	public RadioButtonHandler()
+	{
+		_group = [this];
+	}
 
 	// WinUI's style gives it a minimum width of 120, so it would be wider than its content
 	protected override muc.RadioButton CreateControl() => new() { GroupName = Guid.NewGuid().ToString(), MinWidth = 0 };
@@ -66,6 +73,9 @@ public class RadioButtonHandler : WinUIControl<muc.RadioButton, RadioButton, Rad
 			if (Control.GroupName == groupName)
 				return;
 
+			_group.Remove(this);
+			_group = (value?.Handler as RadioButtonHandler)?._group ?? [];
+			_group.Add(this);
 			Control.GroupName = groupName;
 			if (Control.IsChecked == true)
 			{
@@ -94,6 +104,14 @@ public class RadioButtonHandler : WinUIControl<muc.RadioButton, RadioButton, Rad
 
 	void Control_CheckedChanged(object sender, mux.RoutedEventArgs e)
 	{
+		if (Control.IsChecked == true)
+		{
+			foreach (var other in _group.ToArray())
+			{
+				if (!ReferenceEquals(other, this) && other.Control.IsChecked == true)
+					other.Control.IsChecked = false;
+			}
+		}
 		if (!_settingGroup)
 			Callback.OnCheckedChanged(Widget, EventArgs.Empty);
 	}
