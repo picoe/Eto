@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.ExceptionServices;
 
 namespace Eto.WinUI.Forms;
@@ -99,6 +100,19 @@ public class ApplicationHandler : WidgetHandler<mux.Application, Application, Ap
 
 	public void Quit()
 	{
+		var args = new CancelEventArgs();
+		Callback.OnTerminating(Widget, args);
+		if (args.Cancel)
+			return;
+
+		// any window that's showing can still cancel closing
+		foreach (var window in Widget.Windows.ToList())
+		{
+			var wasVisible = window.Visible;
+			window.Close();
+			if (wasVisible && Widget.Windows.Contains(window))
+				return;
+		}
 		Control.Exit();
 	}
 
