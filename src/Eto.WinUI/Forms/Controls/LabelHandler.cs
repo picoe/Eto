@@ -13,6 +13,8 @@ public class LabelHandler : WinUIBorderedControl<muc.TextBlock, Label, Label.ICa
 	{
 		base.Initialize();
 		Control.TextWrapping = mux.TextWrapping.WrapWholeWords;
+		// Eto's default, where TextBlock stretches
+		Control.VerticalAlignment = mux.VerticalAlignment.Top;
 		MnemonicHelper.FocusNextOnAccessKey((muc.Control)ContainerControl);
 	}
 

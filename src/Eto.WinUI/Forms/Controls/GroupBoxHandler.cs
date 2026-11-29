@@ -58,26 +58,13 @@ public class GroupBoxHandler : WinUIPanel<muc.Grid, GroupBox, GroupBox.ICallback
 		set => _container.Background = value.ToWinUIBrush();
 	}
 
-	public Font? Font
+	public Font Font
 	{
-		get => _font;
+		get => _font ?? Eto.WinUI.Drawing.FontHandler.GetFont(_header);
 		set
 		{
 			_font = value;
-			if (value != null)
-			{
-				_header.FontFamily = new muxm.FontFamily(value.FamilyName);
-				_header.FontSize = value.Size * 96.0 / 72.0;
-				_header.FontWeight = value.Bold ? Microsoft.UI.Text.FontWeights.Bold : Microsoft.UI.Text.FontWeights.Normal;
-				_header.FontStyle = value.Italic ? Windows.UI.Text.FontStyle.Italic : Windows.UI.Text.FontStyle.Normal;
-			}
-			else
-			{
-				_header.ClearValue(muc.TextBlock.FontFamilyProperty);
-				_header.ClearValue(muc.TextBlock.FontSizeProperty);
-				_header.ClearValue(muc.TextBlock.FontWeightProperty);
-				_header.ClearValue(muc.TextBlock.FontStyleProperty);
-			}
+			Eto.WinUI.Drawing.FontHandler.Apply(_header, value);
 			ContainerControl.InvalidateMeasure();
 		}
 	}
