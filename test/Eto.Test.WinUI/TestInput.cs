@@ -26,8 +26,49 @@ namespace Eto.Test.WinUI
 
 		public Task SendKeyUpAsync(Window window, Keys key) => SendKeyAsync(window, key, WM_KEYUP);
 
+		[DllImport("user32.dll")]
+		static extern IntPtr GetForegroundWindow();
+
+		[DllImport("user32.dll")]
+		static extern bool SetForegroundWindow(IntPtr hWnd);
+
+		[DllImport("user32.dll")]
+		static extern uint GetWindowThreadProcessId(IntPtr hWnd, IntPtr processId);
+
+		[DllImport("kernel32.dll")]
+		static extern uint GetCurrentThreadId();
+
+		[DllImport("user32.dll")]
+		static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+
+		// WinUI ignores keys while its window isn't in the foreground, which another app can take as soon as a
+		// previous test's window closes, and Windows won't let this app take it back on its own
+		static void EnsureForeground(Window window)
+		{
+			var hwnd = window.NativeHandle;
+			var foreground = GetForegroundWindow();
+			if (foreground == hwnd)
+				return;
+			var thread = GetCurrentThreadId();
+			var foregroundThread = GetWindowThreadProcessId(foreground, IntPtr.Zero);
+			var attached = foregroundThread != 0 && foregroundThread != thread && AttachThreadInput(thread, foregroundThread, true);
+			SetForegroundWindow(hwnd);
+			if (attached)
+				AttachThreadInput(thread, foregroundThread, false);
+		}
+
 		static async Task SendKeyAsync(Window window, Keys key, int msg)
 		{
+			if (GetForegroundWindow() != window.NativeHandle)
+			{
+				EnsureForeground(window);
+				for (int i = 0; i < 20 && GetForegroundWindow() != window.NativeHandle; i++)
+					await Task.Delay(25);
+			}
+			// WinUI drops keys until something has focus, which the window only gives itself once it's active
+			for (int i = 0; i < 20 && GetFocusedElement(window) == null; i++)
+				await Task.Delay(25);
+
 			// WinUI takes keyboard input from the focused input site child window, so post it there
 			var target = GetFocus();
 			if (target == IntPtr.Zero)
