@@ -148,8 +148,12 @@ public class DialogHandler : WinUIWindow<mui.Window, Dialog, Dialog.ICallback>, 
 	protected override void OnClosed()
 	{
 		base.OnClosed();
+		var owner = _disabledOwner;
 		// before the window is destroyed, otherwise Windows activates another app as nothing here can take focus
 		EnableOwner();
+		// Windows can still activate another app, so hand it to the owner while this app is still in the foreground
+		if (owner != null && !owner.IsDisposed && WindowNativeMethods.GetForegroundWindow() == NativeHandle)
+			WindowNativeMethods.SetForegroundWindow(owner.NativeHandle);
 		if (_isModal)
 		{
 			_modalDone = true;
