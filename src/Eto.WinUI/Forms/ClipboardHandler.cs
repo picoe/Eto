@@ -9,9 +9,29 @@ public class ClipboardHandler : WidgetHandler<object, Clipboard, Clipboard.ICall
 	readonly DataStore _store = new();
 	uint _sequence;
 
+	const int CLIPBRD_E_CANT_OPEN = unchecked((int)0x800401D0);
+
+	// another app can briefly hold the clipboard open, so try again for a bit like WPF does
+	static T Retry<T>(Func<T> action)
+	{
+		for (int i = 0; ; i++)
+		{
+			try
+			{
+				return action();
+			}
+			catch (COMException ex) when (ex.HResult == CLIPBRD_E_CANT_OPEN && i < 10)
+			{
+				Thread.Sleep(50);
+			}
+		}
+	}
+
+	static void Retry(Action action) => Retry(() => { action(); return true; });
+
 	DataStore Read()
 	{
-		return new DataStore { View = wadt.Clipboard.GetContent() };
+		return new DataStore { View = Retry(wadt.Clipboard.GetContent) };
 	}
 
 	void Write(Action<DataStore> set)
@@ -23,11 +43,11 @@ public class ClipboardHandler : WidgetHandler<object, Clipboard, Clipboard.ICall
 
 		var package = new wadt.DataPackage();
 		_store.CopyTo(package);
-		wadt.Clipboard.SetContent(package);
+		Retry(() => wadt.Clipboard.SetContent(package));
 		try
 		{
 			// keep the data on the clipboard once the app exits
-			wadt.Clipboard.Flush();
+			Retry(wadt.Clipboard.Flush);
 		}
 		catch (COMException)
 		{
@@ -68,7 +88,7 @@ public class ClipboardHandler : WidgetHandler<object, Clipboard, Clipboard.ICall
 	public void Clear()
 	{
 		_store.Clear();
-		wadt.Clipboard.Clear();
+		Retry(wadt.Clipboard.Clear);
 		_sequence = GetClipboardSequenceNumber();
 	}
 
