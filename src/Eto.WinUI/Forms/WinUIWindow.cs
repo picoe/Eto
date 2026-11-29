@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using WinRT.Interop;
 using mui = Microsoft.UI.Xaml;
@@ -487,14 +488,18 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 	{
 		get
 		{
-			var client = AppWindow.ClientSize;
-			var size = new SizeF(client.Width, client.Height) / Scale;
-			return Size.Round(size - new SizeF(0, (float)ChromeHeight));
+			var size = AppWindow.Size;
+			var client = new SizeF(size.Width, size.Height) / Scale - NonClientSize;
+			return Size.Round(client - new SizeF(0, (float)ChromeHeight));
 		}
 		set
 		{
+			// not rounded, as the frame can be a fraction of a logical pixel
 			var nonClient = NonClientSize;
-			Size = Size.Round(new SizeF(value.Width + nonClient.Width, value.Height + nonClient.Height + (float)ChromeHeight));
+			UserPreferredSize = new sw.Size(
+				value.Width < 0 ? double.NaN : value.Width + nonClient.Width,
+				value.Height < 0 ? double.NaN : value.Height + nonClient.Height + ChromeHeight);
+			ResizeTo(UserPreferredSize);
 		}
 	}
 
@@ -527,7 +532,17 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 		{
 			var size = AppWindow.Size;
 			var client = AppWindow.ClientSize;
-			return new SizeF(size.Width - client.Width, size.Height - client.Height) / Scale;
+			var scale = Scale;
+			var width = size.Width - client.Width;
+			var height = size.Height - client.Height;
+			// the content's window can be inset within the client area, e.g. below the frame line along the top
+			var bridge = WindowNativeMethods.FindWindowEx(NativeHandle, IntPtr.Zero, "Microsoft.UI.Content.DesktopChildSiteBridge", null);
+			if (bridge != IntPtr.Zero && WindowNativeMethods.GetWindowRect(bridge, out var rect))
+			{
+				width += Math.Max(0, client.Width - (rect.Right - rect.Left));
+				height += Math.Max(0, client.Height - (rect.Bottom - rect.Top));
+			}
+			return new SizeF(width, height) / scale;
 		}
 	}
 
@@ -674,6 +689,34 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 		_root.PreviewKeyDown += Root_PreviewKeyDownTab;
 		Control.Content = _root;
 		ApplicationHandler.ApplyTheme(this, ApplicationHandler.ElementTheme);
+
+		var handle = GCHandle.Alloc(this, GCHandleType.Weak);
+		WindowNativeMethods.SetWindowSubclass(NativeHandle, s_subclassProc, UIntPtr.Zero, GCHandle.ToIntPtr(handle));
+	}
+
+	static readonly WindowNativeMethods.SubclassProc s_subclassProc = SubclassProc;
+
+	static IntPtr SubclassProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, UIntPtr id, IntPtr refData)
+	{
+		var result = WindowNativeMethods.DefSubclassProc(hwnd, msg, wParam, lParam);
+		var handle = GCHandle.FromIntPtr(refData);
+		if (msg == WindowNativeMethods.WM_GETMINMAXINFO && handle.Target is WinUIWindow<TControl, TWidget, TCallback> window && !window.Widget.IsDisposed)
+		{
+			// Windows keeps a window with a caption at least wide enough for its buttons, but Eto windows only
+			// have the minimum size they were given, as on other platforms
+			var info = Marshal.PtrToStructure<WindowNativeMethods.MINMAXINFO>(lParam);
+			var minimum = window.MinimumSize;
+			var scale = window.Scale;
+			info.ptMinTrackSize.X = Math.Max(1, (int)Math.Round(minimum.Width * scale));
+			info.ptMinTrackSize.Y = Math.Max(1, (int)Math.Round(minimum.Height * scale));
+			Marshal.StructureToPtr(info, lParam, false);
+		}
+		else if (msg == WindowNativeMethods.WM_NCDESTROY)
+		{
+			WindowNativeMethods.RemoveWindowSubclass(hwnd, s_subclassProc, id);
+			handle.Free();
+		}
+		return result;
 	}
 
 	void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)

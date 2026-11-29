@@ -36,6 +36,7 @@ static class WindowNativeMethods
 	[DllImport("user32.dll")]
 	public static extern IntPtr GetForegroundWindow();
 
+
 	[DllImport("user32.dll")]
 	public static extern IntPtr GetFocus();
 
@@ -52,6 +53,51 @@ static class WindowNativeMethods
 
 	[DllImport("user32.dll")]
 	public static extern short GetKeyState(int nVirtKey);
+
+	[StructLayout(LayoutKind.Sequential)]
+	public struct RECT
+	{
+		public int Left, Top, Right, Bottom;
+	}
+
+	[DllImport("user32.dll", CharSet = CharSet.Unicode)]
+	public static extern IntPtr FindWindowEx(IntPtr hWndParent, IntPtr hWndChildAfter, string? lpszClass, string? lpszWindow);
+
+	[DllImport("user32.dll")]
+	[return: MarshalAs(UnmanagedType.Bool)]
+	public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+	public const int WM_GETMINMAXINFO = 0x0024;
+	public const int WM_NCDESTROY = 0x0082;
+
+	[StructLayout(LayoutKind.Sequential)]
+	public struct POINT
+	{
+		public int X, Y;
+	}
+
+	[StructLayout(LayoutKind.Sequential)]
+	public struct MINMAXINFO
+	{
+		public POINT ptReserved;
+		public POINT ptMaxSize;
+		public POINT ptMaxPosition;
+		public POINT ptMinTrackSize;
+		public POINT ptMaxTrackSize;
+	}
+
+	public delegate IntPtr SubclassProc(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam, UIntPtr idSubclass, IntPtr refData);
+
+	[DllImport("comctl32.dll")]
+	[return: MarshalAs(UnmanagedType.Bool)]
+	public static extern bool SetWindowSubclass(IntPtr hWnd, SubclassProc pfnSubclass, UIntPtr uIdSubclass, IntPtr dwRefData);
+
+	[DllImport("comctl32.dll")]
+	[return: MarshalAs(UnmanagedType.Bool)]
+	public static extern bool RemoveWindowSubclass(IntPtr hWnd, SubclassProc pfnSubclass, UIntPtr uIdSubclass);
+
+	[DllImport("comctl32.dll")]
+	public static extern IntPtr DefSubclassProc(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
 	public const int DWMWA_NCRENDERING_POLICY = 2;
 	public const int DWMWA_CLOAK = 13;
