@@ -20,8 +20,6 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 	// focusable so the window itself can have keyboard focus when no control in it does
 	readonly muc.UserControl _root = new() { IsTabStop = false, UseSystemFocusVisuals = false };
 	readonly muc.Grid _rootGrid = new();
-	readonly muc.TextBlock _title = new();
-	readonly muc.CommandBar _titleBar = new();
 	muc.MenuBar? _menuBarHost;
 	mui.FrameworkElement? _content;
 	MenuBar? _menu;
@@ -112,12 +110,8 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 
 	public string Title
 	{
-		get => _title.Text;
-		set
-		{
-			_title.Text = value;
-			AppWindow.Title = value ?? string.Empty;
-		}
+		get => AppWindow.Title;
+		set => AppWindow.Title = value ?? string.Empty;
 	}
 
 	public Screen Screen => Screen.FromRectangle(Bounds);
@@ -503,14 +497,12 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 		}
 	}
 
-	/// <summary>Height of the title and menu bars above the content, in logical pixels.</summary>
+	/// <summary>Height of the menu bar above the content, in logical pixels.</summary>
 	double ChromeHeight
 	{
 		get
 		{
 			double height = 0;
-			if (_titleBar.Visibility == mux.Visibility.Visible)
-				height += MeasureHeight(_titleBar);
 			if (_menuBarHost != null)
 				height += MeasureHeight(_menuBarHost);
 			return height;
@@ -587,6 +579,7 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 
 	protected override TControl CreateControl() => (TControl)new mui.Window();
 
+
 	public void BringToFront()
 	{
 		if (!_closed)
@@ -657,31 +650,20 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 		if (IsAttached)
 			return;
 
-		Control.ExtendsContentIntoTitleBar = true;
+		// the system draws the title bar, as WinUI leaks GDI objects for every window extended into it, which soon
+		// exhausts the process's quota for an app that opens and closes many windows
 
 		// a ThemeResource can only be referenced from XAML, and it lets the background follow the window's theme
 		_rootGrid.Style = (mui.Style)mui.Markup.XamlReader.Load(
 			"<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Grid'>" +
 			"<Setter Property='Background' Value='{ThemeResource ApplicationPageBackgroundThemeBrush}'/></Style>");
 
-		// Define rows: title, menu, top toolbar, content, bottom toolbar
+		// Define rows: (unused), menu, top toolbar, content, bottom toolbar
 		_rootGrid.RowDefinitions.Add(new muc.RowDefinition { Height = mux.GridLength.Auto });
 		_rootGrid.RowDefinitions.Add(new muc.RowDefinition { Height = mux.GridLength.Auto });
 		_rootGrid.RowDefinitions.Add(new muc.RowDefinition { Height = mux.GridLength.Auto });
 		_rootGrid.RowDefinitions.Add(new muc.RowDefinition { Height = new mux.GridLength(1, mux.GridUnitType.Star) });
 		_rootGrid.RowDefinitions.Add(new muc.RowDefinition { Height = mux.GridLength.Auto });
-
-		// add title to the toolbar
-		_title.FontSize = 14;
-		_title.Margin = new mui.Thickness(8);
-
-		_titleBar.Content = _title;
-		// the title bar only shows the title, so keep it out of the focus order
-		_titleBar.IsTabStop = false;
-		_titleBar.OverflowButtonVisibility = muc.CommandBarOverflowButtonVisibility.Collapsed;
-
-		muc.Grid.SetRow(_titleBar, 0);
-		_rootGrid.Children.Add(_titleBar);
 
 		_root.Content = _rootGrid;
 		_root.LostFocus += Root_LostFocus;
@@ -1034,7 +1016,6 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 		presenter.IsMaximizable = _maximizable && _windowStyle == WindowStyle.Default;
 		presenter.IsMinimizable = _minimizable && _windowStyle == WindowStyle.Default;
 		presenter.IsAlwaysOnTop = _topmost;
-		_titleBar.Visibility = hasBorder ? mux.Visibility.Visible : mux.Visibility.Collapsed;
 		SetFrameAttributes();
 	}
 
