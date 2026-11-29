@@ -33,12 +33,42 @@ public class DropDownHandler<TControl, TWidget, TCallback> : WinUIControl<TContr
 		get => _store;
 		set
 		{
-			_store = value;
-			var source = _store;
-			if (_store is not INotifyCollectionChanged && _store != null)
-				source = new ObservableCollection<object>(_store);
-			Control.ItemsSource = source;
+			// keep the selected item when it's in the new list, and only report a change when its index moves
+			var oldIndex = Control.SelectedIndex;
+			var oldItem = Control.SelectedItem;
+			_suppressSelectionChanged++;
+			try
+			{
+				_store = value;
+				var source = _store;
+				if (_store is not INotifyCollectionChanged && _store != null)
+					source = new ObservableCollection<object>(_store);
+				Control.ItemsSource = source;
+				Control.SelectedIndex = oldItem != null ? IndexOf(_store, oldItem) : -1;
+			}
+			finally
+			{
+				_suppressSelectionChanged--;
+			}
+			if (Control.SelectedIndex != oldIndex)
+				Callback.OnSelectedIndexChanged(Widget, EventArgs.Empty);
 		}
+	}
+
+	int _suppressSelectionChanged;
+
+	static int IndexOf(IEnumerable<object>? items, object item)
+	{
+		if (items == null)
+			return -1;
+		var index = 0;
+		foreach (var current in items)
+		{
+			if (Equals(current, item))
+				return index;
+			index++;
+		}
+		return -1;
 	}
 	public int SelectedIndex
 	{
@@ -69,6 +99,8 @@ public class DropDownHandler<TControl, TWidget, TCallback> : WinUIControl<TContr
 
 	private void Control_SelectionChanged(object sender, muc.SelectionChangedEventArgs e)
 	{
+		if (_suppressSelectionChanged > 0)
+			return;
 		Callback.OnSelectedIndexChanged(Widget, EventArgs.Empty);
 	}
 

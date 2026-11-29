@@ -115,7 +115,14 @@ public class ComboBoxHandler : DropDownHandler<EtoComboBox, ComboBox, ComboBox.I
 
 	public string Text
 	{
-		get => Control.Text;
+		get
+		{
+			var text = Control.Text;
+			// the editable text only follows the selection once the template is applied
+			if (string.IsNullOrEmpty(text) && Control.SelectedItem is object item)
+				text = Widget.ItemTextBinding?.GetValue(item) ?? item.ToString();
+			return text ?? string.Empty;
+		}
 		set
 		{
 			value ??= string.Empty;
