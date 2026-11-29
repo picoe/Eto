@@ -19,8 +19,18 @@ public class ComboBoxHandler : DropDownHandler<EtoComboBox, ComboBox, ComboBox.I
 		base.Initialize();
 		Control.IsEditable = true;
 		Control.IsTextSearchEnabled = false;
-		Control.Loaded += Control_Loaded;
-		Control.TextSubmitted += Control_TextSubmitted;
+		// WinUI can hold on to a ComboBox that was never loaded, so these only reference the handler weakly
+		var weak = new WeakReference<ComboBoxHandler>(this);
+		Control.Loaded += (sender, e) =>
+		{
+			if (weak.TryGetTarget(out var handler))
+				handler.Control_Loaded(sender, e);
+		};
+		Control.TextSubmitted += (sender, args) =>
+		{
+			if (weak.TryGetTarget(out var handler))
+				handler.Control_TextSubmitted(sender, args);
+		};
 	}
 
 	void Control_Loaded(object sender, mux.RoutedEventArgs e) => HookEditableTextBox();

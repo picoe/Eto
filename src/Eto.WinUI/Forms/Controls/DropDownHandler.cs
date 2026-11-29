@@ -8,7 +8,14 @@ public interface IEtoBindingSource<T>
 
 public class EtoComboBox : muc.ComboBox, IEtoBindingSource<string>
 {
-	public IWinUIFrameworkElement? Handler { get; set; }
+	// weak, as WinUI can hold on to a ComboBox that was never loaded
+	WeakReference<IWinUIFrameworkElement>? _handler;
+
+	public IWinUIFrameworkElement? Handler
+	{
+		get => _handler != null && _handler.TryGetTarget(out var handler) ? handler : null;
+		set => _handler = value != null ? new WeakReference<IWinUIFrameworkElement>(value) : null;
+	}
 	public IIndirectBinding<string>? Binding { get; set; }
 
 	protected override wf.Size MeasureOverride(wf.Size availableSize)
@@ -94,7 +101,13 @@ public class DropDownHandler<TControl, TWidget, TCallback> : WinUIControl<TContr
 	{
 		base.Initialize();
 		Control.ItemTemplate = mux.Application.Current.Resources["StringItemTemplate"] as mux.DataTemplate;
-		Control.SelectionChanged += Control_SelectionChanged;
+		// WinUI can hold on to a ComboBox that was never loaded, so this only references the handler weakly
+		var weak = new WeakReference<DropDownHandler<TControl, TWidget, TCallback>>(this);
+		Control.SelectionChanged += (sender, e) =>
+		{
+			if (weak.TryGetTarget(out var handler))
+				handler.Control_SelectionChanged(sender, e);
+		};
 	}
 
 	private void Control_SelectionChanged(object sender, muc.SelectionChangedEventArgs e)

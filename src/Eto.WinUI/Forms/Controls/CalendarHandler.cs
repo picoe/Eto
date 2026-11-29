@@ -19,7 +19,13 @@ public class CalendarHandler : WinUIBorderedControl<muc.CalendarView, Calendar, 
 	{
 		base.Initialize();
 		UpdateNativeSelection();
-		Control.SelectedDatesChanged += Control_SelectedDatesChanged;
+		// WinUI holds on to a CalendarView until it's loaded, which may never happen, so this only references the handler weakly
+		var weak = new WeakReference<CalendarHandler>(this);
+		Control.SelectedDatesChanged += (sender, args) =>
+		{
+			if (weak.TryGetTarget(out var handler))
+				handler.Control_SelectedDatesChanged(sender, args);
+		};
 	}
 
 	void Control_SelectedDatesChanged(muc.CalendarView sender, muc.CalendarViewSelectedDatesChangedEventArgs args)

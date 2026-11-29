@@ -75,25 +75,34 @@ public class DrawableHandler : WinUIBorderedContainer<CanvasControl, Drawable, D
 		var border = (ContentControl)ContainerControl;
 		_surface.Children.Add(_contentHost);
 		border.Content = _surface;
-		border.Loaded += (s, e) =>
-		{
-			if (!_surface.Children.Contains(Control))
-				_surface.Children.Insert(0, Control);
-		};
-		border.Unloaded += (s, e) =>
-		{
-			if (!border.IsLoaded)
-				_surface.Children.Remove(Control);
-		};
 
+		// WinUI holds on to an element with handlers like these until it's loaded, which may never happen, so they
+		// only reference this weakly
+		var weak = new WeakReference<DrawableHandler>(this);
+		_surface.Loaded += (s, e) =>
+		{
+			if (weak.TryGetTarget(out var handler) && !handler._surface.Children.Contains(handler.Control))
+				handler._surface.Children.Insert(0, handler.Control);
+		};
+		_surface.Unloaded += (s, e) =>
+		{
+			if (weak.TryGetTarget(out var handler) && !handler._surface.IsLoaded)
+				handler._surface.Children.Remove(handler.Control);
+		};
 		Control.Draw += (s, e) =>
 		{
-			// disposing closes any clip layer, which must happen before the session ends
-			var bounds = new RectangleF(0, 0, (float)Control.ActualWidth, (float)Control.ActualHeight);
-			using var g = new Graphics(new GraphicsHandler(e.DrawingSession, bounds));
-			var args = new PaintEventArgs(g, bounds);
-			Callback.OnPaint(Widget, args);
+			if (weak.TryGetTarget(out var handler))
+				handler.HandleDraw(e);
 		};
+	}
+
+	void HandleDraw(CanvasDrawEventArgs e)
+	{
+		// disposing closes any clip layer, which must happen before the session ends
+		var bounds = new RectangleF(0, 0, (float)Control.ActualWidth, (float)Control.ActualHeight);
+		using var g = new Graphics(new GraphicsHandler(e.DrawingSession, bounds));
+		var args = new PaintEventArgs(g, bounds);
+		Callback.OnPaint(Widget, args);
 	}
 
 

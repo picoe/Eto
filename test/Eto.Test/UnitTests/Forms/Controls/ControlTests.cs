@@ -195,9 +195,10 @@ namespace Eto.Test.UnitTests.Forms.Controls
 			// simply create all control types and ensure they can be GC'd without hooking up anything.
 			foreach (var type in GetAllControlTypes())
 			{
-				if (Platform.Instance.IsWpf || Platform.Instance.IsMac)
+				if (Platform.Instance.IsWpf || Platform.Instance.IsMac || Platform.Instance.ID == "WinUI")
 				{
 					// wpf and macos has (known) problems GC'ing a Window right away, so let's not test it.
+					// WinUI keeps every window it creates until it's closed.
 					if (typeof(Window).GetTypeInfo().IsAssignableFrom(type.Type))
 						continue;
 				}
