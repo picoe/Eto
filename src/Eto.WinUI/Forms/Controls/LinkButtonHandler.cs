@@ -1,5 +1,15 @@
 namespace Eto.WinUI.Forms.Controls;
 
+public class EtoHyperlinkButton : muc.HyperlinkButton
+{
+	public IWinUIFrameworkElement? Handler { get; set; }
+
+	protected override wf.Size MeasureOverride(wf.Size availableSize)
+	{
+		return Handler?.MeasureOverride(availableSize, base.MeasureOverride) ?? base.MeasureOverride(availableSize);
+	}
+}
+
 public class LinkButtonHandler : WinUIControl<muc.HyperlinkButton, LinkButton, LinkButton.ICallback>, LinkButton.IHandler
 {
 	static readonly object DisabledTextColor_Key = new();
@@ -10,7 +20,7 @@ public class LinkButtonHandler : WinUIControl<muc.HyperlinkButton, LinkButton, L
 		TextWrapping = mux.TextWrapping.WrapWholeWords
 	};
 
-	protected override muc.HyperlinkButton CreateControl() => new();
+	protected override muc.HyperlinkButton CreateControl() => new EtoHyperlinkButton { Handler = this };
 
 	protected override void Initialize()
 	{

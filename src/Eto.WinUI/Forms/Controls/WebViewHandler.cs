@@ -5,6 +5,17 @@ using Microsoft.Web.WebView2.Core;
 
 namespace Eto.WinUI.Forms.Controls;
 
+public class EtoWebView2 : muc.WebView2
+{
+	public IWinUIFrameworkElement? Handler { get; set; }
+
+	// WebView2 has no size of its own, so this applies the default and user size within a container
+	protected override wf.Size MeasureOverride(wf.Size availableSize)
+	{
+		return Handler?.MeasureOverride(availableSize, base.MeasureOverride) ?? base.MeasureOverride(availableSize);
+	}
+}
+
 public class WebViewHandler : WinUIFrameworkElement<muc.WebView2, WebView, WebView.ICallback>, WebView.IHandler
 {
 	public override mux.FrameworkElement ContainerControl => Control;
@@ -99,7 +110,7 @@ public class WebViewHandler : WinUIFrameworkElement<muc.WebView2, WebView, WebVi
 		return name.Length > 0 ? name : null;
 	}
 
-	protected override muc.WebView2 CreateControl() => new();
+	protected override muc.WebView2 CreateControl() => new EtoWebView2 { Handler = this };
 
 	protected override sw.Size DefaultSize => new sw.Size(100, 100);
 
@@ -131,12 +142,9 @@ public class WebViewHandler : WinUIFrameworkElement<muc.WebView2, WebView, WebVi
 
 	public override SizeF GetPreferredSize(SizeF availableSize)
 	{
-		// apply the default and user size, as WebView2 has no size of its own
-		return MeasureOverride(availableSize.ToWinUI(), size =>
-		{
-			Control.Measure(size);
-			return Control.DesiredSize;
-		}).ToEto();
+		// measured directly rather than hosted, which would start loading it
+		Control.Measure(availableSize.ToWinUI());
+		return Control.DesiredSize.ToEto();
 	}
 
 	protected override void Dispose(bool disposing)
