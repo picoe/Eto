@@ -255,13 +255,18 @@ public class TreeGridViewHandler : GridHandler<TreeGridView, TreeGridView.ICallb
 
 	public void ReloadItem(ITreeGridItem item, bool reloadChildren)
 	{
-		if (!reloadChildren)
+		if (reloadChildren)
 		{
-			_controller.ReloadItem(item);
-			RefreshCells();
-		}
-		else
 			ReloadData();
+			return;
+		}
+		var row = _controller.IndexOf(item);
+		if (row < 0)
+			return;
+		// replacing the row is slow with many rows, so only do it when it was expanded or collapsed
+		if (item.Expandable && item.Expanded != _controller.IsExpanded(row))
+			_controller.ReloadItem(item);
+		RefreshCells(item);
 	}
 
 	public TreeGridCell GetCellAt(PointF location)

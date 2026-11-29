@@ -779,15 +779,28 @@ public abstract class GridHandler<TWidget, TCallback> : WinUIFrameworkElement<ct
 	protected void RefreshCells()
 	{
 		foreach (var row in _loadedRows.ToList())
+			RefreshRow(row);
+	}
+
+	/// <summary>Updates the content of the realized cells showing the item, if any.</summary>
+	protected void RefreshCells(object item)
+	{
+		foreach (var row in _loadedRows.ToList())
 		{
-			if (IsEventHandled(Grid.RowFormattingEvent))
-			{
-				row.ClearValue(muc.Control.BackgroundProperty);
-				Callback.OnRowFormatting(Widget, new RowFormatEventArgs(row, row.DataContext, row.GetIndex()));
-			}
-			foreach (var column in Control.Columns.OfType<EtoDataGridColumn>())
-				column.RefreshCell(row);
+			if (ReferenceEquals(row.DataContext, item))
+				RefreshRow(row);
 		}
+	}
+
+	void RefreshRow(ctk.DataGridRow row)
+	{
+		if (IsEventHandled(Grid.RowFormattingEvent))
+		{
+			row.ClearValue(muc.Control.BackgroundProperty);
+			Callback.OnRowFormatting(Widget, new RowFormatEventArgs(row, row.DataContext, row.GetIndex()));
+		}
+		foreach (var column in Control.Columns.OfType<EtoDataGridColumn>())
+			column.RefreshCell(row);
 	}
 
 	class CellFormatEventArgs : GridCellFormatEventArgs
