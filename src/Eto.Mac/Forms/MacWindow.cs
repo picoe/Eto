@@ -218,9 +218,77 @@ namespace Eto.Mac.Forms
 		internal static readonly object AnimateSizeChanges_Key = new object();
 		internal static readonly object DisableAutoSize_Key = new object();
 		internal static readonly object Topmost_Key = new object();
+
+		// Setting the main menu while a menu is tracking makes macOS end tracking and bounce the key window
+		// between windows, after which it can show one menu bar while reporting another and windows save the
+		// wrong menu to restore. So menu changes requested while tracking are applied once tracking ends.
+		static bool observingMenuTracking;
+		static bool menuTracking;
+		static readonly List<IMacWindowMenu> pendingMenuWindows = new List<IMacWindowMenu>();
+
+		/// <summary>
+		/// Returns true if a menu is tracking, in which case the window's menu is updated when tracking ends.
+		/// </summary>
+		internal static bool DeferMenuUpdate(IMacWindowMenu window)
+		{
+			ObserveMenuTracking();
+			if (!menuTracking)
+				return false;
+			if (!pendingMenuWindows.Contains(window))
+				pendingMenuWindows.Add(window);
+			return true;
+		}
+
+		/// <summary>
+		/// Starts watching menu tracking. Call before the window can become key, so a menu already open when it first does is seen.
+		/// </summary>
+		internal static void ObserveMenuTracking()
+		{
+			if (observingMenuTracking)
+				return;
+			observingMenuTracking = true;
+			var center = NSNotificationCenter.DefaultCenter;
+			center.AddObserver(new NSString("NSMenuDidBeginTrackingNotification"), n => menuTracking = true);
+			center.AddObserver(new NSString("NSMenuDidEndTrackingNotification"), n =>
+			{
+				menuTracking = false;
+				ApplyPendingMenuUpdates();
+			});
+		}
+
+		static void ApplyPendingMenuUpdates()
+		{
+			if (pendingMenuWindows.Count == 0)
+				return;
+			var windows = pendingMenuWindows.ToArray();
+			pendingMenuWindows.Clear();
+
+			// Use the app's key window: after key changes during tracking, a window that lost key status
+			// can still report IsKeyWindow.
+			var keyWindow = NSApplication.SharedApplication.KeyWindow;
+
+			// restore first, so the window that ended up key saves the menu that was there before any of them
+			foreach (var window in windows)
+			{
+				if (window.Control == null || window.Control != keyWindow)
+					window.RestoreMenu();
+			}
+			foreach (var window in windows)
+			{
+				if (window.Control != null && window.Control == keyWindow)
+					window.SetMenu();
+			}
+		}
 	}
 
-	public abstract class MacWindow<TControl, TWidget, TCallback> : MacPanel<TControl, TWidget, TCallback>, Window.IHandler, IMacWindow
+	interface IMacWindowMenu : IMacWindow
+	{
+		void SetMenu();
+
+		void RestoreMenu();
+	}
+
+	public abstract class MacWindow<TControl, TWidget, TCallback> : MacPanel<TControl, TWidget, TCallback>, Window.IHandler, IMacWindow, IMacWindowMenu
 		where TControl : NSWindow
 		where TWidget : Window
 		where TCallback : Window.ICallback
@@ -299,17 +367,20 @@ namespace Eto.Mac.Forms
 		}
 
 		IntPtr oldMenu;
+		IntPtr shownMenu;
 
 		static void HandleDidBecomeKey(object sender, EventArgs e)
 		{
 			var handler = GetHandler(sender) as MacWindow<TControl, TWidget, TCallback>;
-			handler?.SetMenu();
+			if (handler != null && !MacWindow.DeferMenuUpdate(handler))
+				handler.SetMenu();
 		}
 
 		static void HandleDidResignKey(object sender, EventArgs e)
 		{
 			var handler = GetHandler(sender) as MacWindow<TControl, TWidget, TCallback>;
-			handler?.RestoreMenu();
+			if (handler != null && !MacWindow.DeferMenuUpdate(handler))
+				handler.RestoreMenu();
 		}
 
 		static bool HandleShouldZoom(NSWindow window, CGRect newFrame)
@@ -596,6 +667,7 @@ namespace Eto.Mac.Forms
 			Control.ShowsResizeIndicator = true;
 			Control.AutorecalculatesKeyViewLoop = true;
 			Control.WillReturnFieldEditor = HandleWillReturnFieldEditor;
+			MacWindow.ObserveMenuTracking();
 			Control.DidBecomeKey += HandleDidBecomeKey;
 			Control.DidResignKey += HandleDidResignKey;
 			Control.ShouldZoom = HandleShouldZoom;
@@ -929,10 +1001,14 @@ namespace Eto.Mac.Forms
 			set
 			{
 				menuBar = value;
-				if (Control.IsKeyWindow)
+				if (Control.IsKeyWindow && !MacWindow.DeferMenuUpdate(this))
 					SetMenu();
 			}
 		}
+
+		void IMacWindowMenu.SetMenu() => SetMenu();
+
+		void IMacWindowMenu.RestoreMenu() => RestoreMenu();
 
 		void SetMenu()
 		{
@@ -942,8 +1018,9 @@ namespace Eto.Mac.Forms
 				if (oldMenu == IntPtr.Zero)
 				{
 					oldMenu = Messaging.IntPtr_objc_msgSend(NSApplication.SharedApplication.Handle, MacWindow.selMainMenu);
-					// don't save the initial menu which macOS creates on startup
-					if (oldMenu == ApplicationHandler.Instance.InitialMenu)
+					// don't save the initial menu which macOS creates on startup, or our own menu if macOS still
+					// reports it, as restoring it would leave it in place for other windows.
+					if (oldMenu == ApplicationHandler.Instance.InitialMenu || oldMenu == (IntPtr)MenuBar.Handle || oldMenu == shownMenu)
 						oldMenu = IntPtr.Zero;
 					if (oldMenu != IntPtr.Zero)
 					{
@@ -953,6 +1030,7 @@ namespace Eto.Mac.Forms
 				}
 
 				NSApplication.SharedApplication.MainMenu = MenuBar;
+				shownMenu = (IntPtr)MenuBar.Handle;
 				RemoveSuperfluousCloseAll();
 			}
 			else
@@ -967,12 +1045,18 @@ namespace Eto.Mac.Forms
 		{
 			if (oldMenu != IntPtr.Zero)
 			{
-				// restore old native menu
-				Messaging.void_objc_msgSend_IntPtr(NSApplication.SharedApplication.Handle, MacWindow.selSetMainMenu, oldMenu);
+				// Only restore if our menu is still showing. Another window may have set its own since (e.g. when
+				// our update was deferred), and restoring ours over it would leave the wrong menu for that window.
+				var currentMenu = Messaging.IntPtr_objc_msgSend(NSApplication.SharedApplication.Handle, MacWindow.selMainMenu);
+				if (currentMenu == shownMenu)
+				{
+					Messaging.void_objc_msgSend_IntPtr(NSApplication.SharedApplication.Handle, MacWindow.selSetMainMenu, oldMenu);
+					RemoveSuperfluousCloseAll();
+				}
 				MacExtensions.Release(oldMenu);
 				oldMenu = IntPtr.Zero;
-				RemoveSuperfluousCloseAll();
 			}
+			shownMenu = IntPtr.Zero;
 		}
 
 		/// <summary>
