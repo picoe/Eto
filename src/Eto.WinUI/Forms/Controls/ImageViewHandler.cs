@@ -19,15 +19,17 @@ public class ImageViewHandler : WinUIBorderedControl<muc.Image, ImageView, Image
 	{
 		return base.MeasureOverride(constraint, available =>
 		{
-			var desired = measure(available);
-			if (_image == null)
-				return new sw.Size(0, 0);
-			var size = _image.Size.ToWinUI();
+			var size = _image?.Size.ToWinUI() ?? new sw.Size(0, 0);
 			// not decoded yet
-			if (size.Width <= 0 || size.Height <= 0)
-				return desired;
+			if (_image != null && (size.Width <= 0 || size.Height <= 0))
+				return measure(available);
 			var scale = Math.Min(1, Math.Min(available.Width / Math.Max(1, size.Width), available.Height / Math.Max(1, size.Height)));
-			return new sw.Size(size.Width * scale, size.Height * scale);
+			var desired = new sw.Size(size.Width * scale, size.Height * scale);
+			// a uniformly stretched image grows to fill any direction it isn't limited in, so limit it to its own size there
+			measure(new sw.Size(
+				double.IsInfinity(available.Width) ? desired.Width : available.Width,
+				double.IsInfinity(available.Height) ? desired.Height : available.Height));
+			return desired;
 		});
 	}
 
