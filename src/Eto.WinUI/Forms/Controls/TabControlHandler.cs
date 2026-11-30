@@ -6,6 +6,8 @@ public class TabControlHandler : WinUIContainer<muc.TabView, TabControl, TabCont
 	int _lastSelectedIndex = -1;
 	int _suppressSelectedIndexChanged;
 	DockPosition _tabPosition = DockPosition.Top;
+	bool _isUnloaded;
+	object? _unloadedSelection;
 
 	public TabControlHandler()
 	{
@@ -38,9 +40,48 @@ public class TabControlHandler : WinUIContainer<muc.TabView, TabControl, TabCont
 	{
 		get
 		{
+			if (_isUnloaded)
+				return _unloadedSelection != null ? Control.TabItems.IndexOf(_unloadedSelection) : -1;
 			var index = Control.SelectedIndex;
 			return index >= 0 && index < Control.TabItems.Count ? index : -1;
 		}
+	}
+
+	void SetNativeSelectedItem(object? item)
+	{
+		if (_isUnloaded)
+		{
+			_unloadedSelection = item;
+			HandleSelectedIndexChanged();
+		}
+		else if (item != null)
+			Control.SelectedItem = item;
+		else
+			Control.SelectedIndex = -1;
+	}
+
+	void SetNativeSelectedIndex(int index) => SetNativeSelectedItem(index >= 0 && index < Control.TabItems.Count ? Control.TabItems[index] : null);
+
+	public override void OnUnLoad(EventArgs e)
+	{
+		base.OnUnLoad(e);
+		// WinUI keeps the selected tab, and so this control and everything around it, alive after it is removed
+		var index = NativeSelectedIndex;
+		_unloadedSelection = index >= 0 ? Control.TabItems[index] : null;
+		_isUnloaded = true;
+		Control.SelectedIndex = -1;
+	}
+
+	public override void OnLoad(EventArgs e)
+	{
+		base.OnLoad(e);
+		if (!_isUnloaded)
+			return;
+		var item = _unloadedSelection;
+		_unloadedSelection = null;
+		_isUnloaded = false;
+		if (item != null && Control.TabItems.Contains(item))
+			Control.SelectedItem = item;
 	}
 
 	void HandleSelectedIndexChanged()
@@ -51,7 +92,7 @@ public class TabControlHandler : WinUIContainer<muc.TabView, TabControl, TabCont
 			// TabView selects the first tab when loaded, even when it is hidden
 			var pages = Widget.Pages;
 			var next = pages.Skip(index + 1).FirstOrDefault(r => r.Visible) ?? pages.Take(index).LastOrDefault(r => r.Visible);
-			Control.SelectedIndex = next != null ? pages.IndexOf(next) : -1;
+			SetNativeSelectedIndex(next != null ? pages.IndexOf(next) : -1);
 			return;
 		}
 		if (index == _lastSelectedIndex)
@@ -77,7 +118,7 @@ public class TabControlHandler : WinUIContainer<muc.TabView, TabControl, TabCont
 			// a collapsed tab can still be selected, showing a page without a tab
 			if (value >= 0 && value < Widget.Pages.Count && !Widget.Pages[value].Visible)
 				return;
-			Control.SelectedIndex = value;
+			SetNativeSelectedIndex(value);
 		}
 	}
 
@@ -99,7 +140,7 @@ public class TabControlHandler : WinUIContainer<muc.TabView, TabControl, TabCont
 		_suppressSelectedIndexChanged--;
 
 		if (NativeSelectedIndex == -1 && page.Visible)
-			Control.SelectedItem = item;
+			SetNativeSelectedItem(item);
 		else
 			_lastSelectedIndex = NativeSelectedIndex;
 	}
@@ -110,25 +151,23 @@ public class TabControlHandler : WinUIContainer<muc.TabView, TabControl, TabCont
 		if (visible)
 		{
 			if (NativeSelectedIndex == -1)
-				Control.SelectedItem = item;
+				SetNativeSelectedItem(item);
 			return;
 		}
-		if (!ReferenceEquals(Control.SelectedItem, item))
+		if (!ReferenceEquals(_isUnloaded ? _unloadedSelection : Control.SelectedItem, item))
 			return;
 		// prefer the next visible page, like the other platforms
 		var index = Widget.Pages.IndexOf(page);
 		var next = Widget.Pages.Skip(index + 1).FirstOrDefault(r => r.Visible)
 			?? Widget.Pages.Take(index).LastOrDefault(r => r.Visible);
-		if (next != null)
-			Control.SelectedItem = next.GetContainerControl();
-		else
-			Control.SelectedIndex = -1;
+		SetNativeSelectedItem(next?.GetContainerControl());
 	}
 
 	public void ClearTabs()
 	{
 		_suppressSelectedIndexChanged++;
 		Control.TabItems.Clear();
+		_unloadedSelection = null;
 		_lastSelectedIndex = NativeSelectedIndex;
 		_suppressSelectedIndexChanged--;
 	}
@@ -143,7 +182,7 @@ public class TabControlHandler : WinUIContainer<muc.TabView, TabControl, TabCont
 			var next = Widget.Pages.Skip(index).FirstOrDefault(r => r.Visible && !ReferenceEquals(r, page))
 				?? Widget.Pages.Take(index).LastOrDefault(r => r.Visible);
 			if (next != null)
-				Control.SelectedItem = next.GetContainerControl();
+				SetNativeSelectedItem(next.GetContainerControl());
 		}
 		_lastSelectedIndex = NativeSelectedIndex;
 		_suppressSelectedIndexChanged--;
