@@ -6,11 +6,12 @@ public class ImageViewHandler : WinUIBorderedControl<muc.Image, ImageView, Image
 {
 	Image? _image;
 
+	// stretched so it is given all the space it's arranged in, which the uniform stretch then scales the image up to fill
 	protected override muc.Image CreateControl() => new muc.Image
 	{
 		Stretch = muxm.Stretch.Uniform,
-		HorizontalAlignment = mux.HorizontalAlignment.Center,
-		VerticalAlignment = mux.VerticalAlignment.Center
+		HorizontalAlignment = mux.HorizontalAlignment.Stretch,
+		VerticalAlignment = mux.VerticalAlignment.Stretch
 	};
 
 	// the native image only knows its pixel size once decoded, so measure from the Eto image instead,
@@ -39,15 +40,73 @@ public class ImageViewHandler : WinUIBorderedControl<muc.Image, ImageView, Image
 		set
 		{
 			_image = value;
-			Control.Source = GetSource(value);
+			_iconFrame = null;
+			Control.Source = GetSource();
 			ContainerControl.InvalidateMeasure();
 		}
 	}
 
-	static muxm.ImageSource? GetSource(Image? image) => image switch
+	IconFrame? _iconFrame;
+	mux.XamlRoot? _xamlRoot;
+
+	protected override void Initialize()
 	{
-		Bitmap bitmap => bitmap.ToBitmapSource(),
-		Icon icon => icon.GetFrame(1).Bitmap.ToBitmapSource(),
-		_ => (image?.Handler as IWinUIImage)?.GetImageClosestToSize(1, null)
-	};
+		base.Initialize();
+		Control.SizeChanged += (sender, e) => UpdateIconFrame();
+		Control.Loaded += Control_Loaded;
+		Control.Unloaded += Control_Unloaded;
+	}
+
+	void Control_Loaded(object sender, mux.RoutedEventArgs e)
+	{
+		SetXamlRoot(Control.XamlRoot);
+		UpdateIconFrame();
+	}
+
+	void Control_Unloaded(object sender, mux.RoutedEventArgs e) => SetXamlRoot(null);
+
+	// the scale changes when the window moves to another screen
+	void SetXamlRoot(mux.XamlRoot? xamlRoot)
+	{
+		if (_xamlRoot != null)
+			_xamlRoot.Changed -= XamlRoot_Changed;
+		_xamlRoot = xamlRoot;
+		if (_xamlRoot != null)
+			_xamlRoot.Changed += XamlRoot_Changed;
+	}
+
+	void XamlRoot_Changed(mux.XamlRoot sender, mux.XamlRootChangedEventArgs args) => UpdateIconFrame();
+
+	// an icon shows the frame that best fits the size it is drawn at, so it stays sharp when scaled up
+	void UpdateIconFrame()
+	{
+		if (_image is not Icon || ReferenceEquals(GetIconFrame(), _iconFrame))
+			return;
+		Control.Source = GetSource();
+	}
+
+	IconFrame? GetIconFrame()
+	{
+		if (_image is not Icon icon)
+			return null;
+		var scale = (float)(Control.XamlRoot?.RasterizationScale ?? Screen.PrimaryScreen.LogicalPixelSize);
+		Size? fittingSize = Control.ActualWidth > 0 && Control.ActualHeight > 0
+			? new Size((int)Math.Ceiling(Control.ActualWidth), (int)Math.Ceiling(Control.ActualHeight))
+			: null;
+		return icon.GetFrame(scale, fittingSize);
+	}
+
+	muxm.ImageSource? GetSource()
+	{
+		switch (_image)
+		{
+			case Bitmap bitmap:
+				return bitmap.ToBitmapSource();
+			case Icon:
+				_iconFrame = GetIconFrame();
+				return _iconFrame?.Bitmap.ToBitmapSource();
+			default:
+				return (_image?.Handler as IWinUIImage)?.GetImageClosestToSize(1, null);
+		}
+	}
 }
