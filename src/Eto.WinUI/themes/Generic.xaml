@@ -5,35 +5,90 @@
 	xmlns:local="using:Eto.WinUI.CustomControls"
 	xmlns:controls="using:Eto.WinUI.Forms.Controls">
 
+	<!-- matches the inline spin buttons of NumberBox, so TextStepper, Stepper and NumericStepper look alike -->
+	<Style x:Key="EtoSpinButtonRepeatButtonStyle" TargetType="RepeatButton" BasedOn="{StaticResource DefaultRepeatButtonStyle}">
+		<Setter Property="IsTabStop" Value="False" />
+		<Setter Property="MinWidth" Value="32" />
+		<Setter Property="Padding" Value="0" />
+		<Setter Property="VerticalAlignment" Value="Stretch" />
+		<Setter Property="BorderThickness" Value="{ThemeResource NumberBoxSpinButtonBorderThickness}" />
+		<Setter Property="FontFamily" Value="{ThemeResource SymbolThemeFontFamily}" />
+	</Style>
 	<Style TargetType="local:SpinButton">
+		<Setter Property="IsTabStop" Value="False" />
+		<Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
 		<Setter Property="Template">
 			<Setter.Value>
 				<ControlTemplate TargetType="local:SpinButton">
-					<StackPanel>
-						<Button x:Name="UpButton"
+					<Grid>
+						<Grid.Resources>
+							<ResourceDictionary>
+								<ResourceDictionary.ThemeDictionaries>
+								<ResourceDictionary x:Key="Light">
+									<StaticResource x:Key="RepeatButtonBackground" ResourceKey="TextControlButtonBackground" />
+									<StaticResource x:Key="RepeatButtonBackgroundPointerOver" ResourceKey="TextControlButtonBackgroundPointerOver" />
+									<StaticResource x:Key="RepeatButtonBackgroundPressed" ResourceKey="TextControlButtonBackgroundPressed" />
+									<StaticResource x:Key="RepeatButtonForeground" ResourceKey="TextControlButtonForeground" />
+									<StaticResource x:Key="RepeatButtonForegroundPointerOver" ResourceKey="TextControlButtonForegroundPointerOver" />
+									<StaticResource x:Key="RepeatButtonForegroundPressed" ResourceKey="TextControlButtonForegroundPressed" />
+									<StaticResource x:Key="RepeatButtonBorderBrush" ResourceKey="TextControlButtonBorderBrush" />
+									<StaticResource x:Key="RepeatButtonBorderBrushPointerOver" ResourceKey="TextControlButtonBorderBrushPointerOver" />
+									<StaticResource x:Key="RepeatButtonBorderBrushPressed" ResourceKey="TextControlButtonBorderBrushPressed" />
+									<StaticResource x:Key="RepeatButtonBorderBrushDisabled" ResourceKey="TextControlButtonBorderBrush" />
+								</ResourceDictionary>
+								<ResourceDictionary x:Key="Dark">
+									<StaticResource x:Key="RepeatButtonBackground" ResourceKey="TextControlButtonBackground" />
+									<StaticResource x:Key="RepeatButtonBackgroundPointerOver" ResourceKey="TextControlButtonBackgroundPointerOver" />
+									<StaticResource x:Key="RepeatButtonBackgroundPressed" ResourceKey="TextControlButtonBackgroundPressed" />
+									<StaticResource x:Key="RepeatButtonForeground" ResourceKey="TextControlButtonForeground" />
+									<StaticResource x:Key="RepeatButtonForegroundPointerOver" ResourceKey="TextControlButtonForegroundPointerOver" />
+									<StaticResource x:Key="RepeatButtonForegroundPressed" ResourceKey="TextControlButtonForegroundPressed" />
+									<StaticResource x:Key="RepeatButtonBorderBrush" ResourceKey="TextControlButtonBorderBrush" />
+									<StaticResource x:Key="RepeatButtonBorderBrushPointerOver" ResourceKey="TextControlButtonBorderBrushPointerOver" />
+									<StaticResource x:Key="RepeatButtonBorderBrushPressed" ResourceKey="TextControlButtonBorderBrushPressed" />
+									<StaticResource x:Key="RepeatButtonBorderBrushDisabled" ResourceKey="TextControlButtonBorderBrush" />
+								</ResourceDictionary>
+								<ResourceDictionary x:Key="HighContrast">
+									<StaticResource x:Key="RepeatButtonBackground" ResourceKey="TextControlButtonBackground" />
+									<StaticResource x:Key="RepeatButtonBackgroundPointerOver" ResourceKey="TextControlButtonBackgroundPointerOver" />
+									<StaticResource x:Key="RepeatButtonBackgroundPressed" ResourceKey="TextControlButtonBackgroundPressed" />
+									<StaticResource x:Key="RepeatButtonForeground" ResourceKey="TextControlButtonForeground" />
+									<StaticResource x:Key="RepeatButtonForegroundPointerOver" ResourceKey="TextControlButtonForegroundPointerOver" />
+									<StaticResource x:Key="RepeatButtonForegroundPressed" ResourceKey="TextControlButtonForegroundPressed" />
+									<StaticResource x:Key="RepeatButtonBorderBrush" ResourceKey="TextControlButtonBorderBrush" />
+									<StaticResource x:Key="RepeatButtonBorderBrushPointerOver" ResourceKey="TextControlButtonBorderBrushPointerOver" />
+									<StaticResource x:Key="RepeatButtonBorderBrushPressed" ResourceKey="TextControlButtonBorderBrushPressed" />
+									<StaticResource x:Key="RepeatButtonBorderBrushDisabled" ResourceKey="TextControlButtonBorderBrush" />
+								</ResourceDictionary>
+								</ResourceDictionary.ThemeDictionaries>
+							</ResourceDictionary>
+						</Grid.Resources>
+						<Grid.ColumnDefinitions>
+							<ColumnDefinition Width="Auto" />
+							<ColumnDefinition Width="Auto" />
+						</Grid.ColumnDefinitions>
+						<RepeatButton x:Name="UpButton"
+								Style="{StaticResource EtoSpinButtonRepeatButtonStyle}"
 								IsEnabled="{TemplateBinding UpEnabled}"
-                                Padding="0"
-                                Height="20"
-                                Width="20"
-                                HorizontalAlignment="Center">
-							<FontIcon Glyph="&#x2303;" FontFamily="Arial" />
-							<!-- Chevron Up -->
-						</Button>
-						<Button x:Name="DownButton"
+								FontSize="{TemplateBinding FontSize}"
+								CornerRadius="{TemplateBinding CornerRadius}"
+								Margin="4"
+								Content="&#xE70E;" />
+						<RepeatButton x:Name="DownButton"
+								Grid.Column="1"
+								Style="{StaticResource EtoSpinButtonRepeatButtonStyle}"
 								IsEnabled="{TemplateBinding DownEnabled}"
-                                Padding="0"
-                                Height="20"
-                                Width="20"
-                                HorizontalAlignment="Center">
-							<FontIcon Glyph="&#x2304;" FontFamily="Arial" />
-							<!-- Chevron Down -->
-						</Button>
-					</StackPanel>
+								FontSize="{TemplateBinding FontSize}"
+								CornerRadius="{TemplateBinding CornerRadius}"
+								Margin="0,4,4,4"
+								Content="&#xE70D;" />
+					</Grid>
 				</ControlTemplate>
 			</Setter.Value>
 		</Setter>
 	</Style>
 	<Style TargetType="local:EtoButtonSpinner">
+		<Setter Property="IsTabStop" Value="False" />
 		<Setter Property="Template">
 			<Setter.Value>
 				<ControlTemplate TargetType="local:EtoButtonSpinner">
@@ -44,12 +99,23 @@
 						Padding="{TemplateBinding Padding}">
 						<Grid>
 							<Grid.ColumnDefinitions>
-								<ColumnDefinition Width="*" />
+								<ColumnDefinition x:Name="PART_ContentColumn" Width="*" />
 								<ColumnDefinition Width="Auto" />
 							</Grid.ColumnDefinitions>
+							<!-- drawn like a text box when there's no content to draw it, as for Stepper -->
+							<Border
+								x:Name="PART_Background"
+								Grid.Column="1"
+								Visibility="Collapsed"
+								Background="{ThemeResource TextControlBackground}"
+								BorderBrush="{ThemeResource TextControlElevationBorderBrush}"
+								BorderThickness="{ThemeResource TextControlBorderThemeThickness}"
+								CornerRadius="{ThemeResource ControlCornerRadius}"
+								MinHeight="{ThemeResource TextControlThemeMinHeight}" />
+							<!-- spans the spin buttons, which sit inside the text box like NumberBox -->
 							<ContentPresenter
 								x:Name="PART_ContentPresenter"
-								Grid.Column="0"
+								Grid.ColumnSpan="2"
 								Content="{TemplateBinding Content}"
 								ContentTemplate="{TemplateBinding ContentTemplate}"
 								ContentTransitions="{TemplateBinding ContentTransitions}"
@@ -57,7 +123,8 @@
 								VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
 							<local:SpinButton
 								x:Name="PART_SpinButton"
-								Grid.Column="1" />
+								Grid.Column="1"
+								VerticalAlignment="Stretch" />
 						</Grid>
 					</Border>
 				</ControlTemplate>

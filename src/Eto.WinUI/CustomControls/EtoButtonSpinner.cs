@@ -1,4 +1,5 @@
 using Eto.WinUI.Forms;
+using Eto.WinUI.Forms.Controls;
 
 namespace Eto.WinUI.CustomControls;
 
@@ -32,6 +33,8 @@ public sealed class EtoButtonSpinner : muc.ContentControl
 {
 	SpinButton? _spinButton;
 	mux.FrameworkElement? _contentPresenter;
+	mux.FrameworkElement? _background;
+	muc.ColumnDefinition? _contentColumn;
 
 	public IWinUIFrameworkElement? Handler { get; set; }
 
@@ -84,6 +87,9 @@ public sealed class EtoButtonSpinner : muc.ContentControl
 		set => SetValue(ShowContentAreaProperty, value);
 	}
 
+	/// <summary>Gets the width the spin buttons want, once they have been measured.</summary>
+	public double SpinButtonWidth => ShowButtonSpinner && _spinButton != null ? _spinButton.DesiredSize.Width : 0;
+
 	protected override wf.Size MeasureOverride(wf.Size availableSize)
 	{
 		return Handler?.MeasureOverride(availableSize, base.MeasureOverride) ?? base.MeasureOverride(availableSize);
@@ -95,20 +101,47 @@ public sealed class EtoButtonSpinner : muc.ContentControl
 		{
 			_spinButton.UpClicked -= SpinButton_UpClicked;
 			_spinButton.DownClicked -= SpinButton_DownClicked;
+			_spinButton.SizeChanged -= SpinButton_SizeChanged;
 		}
 
 		base.OnApplyTemplate();
 
 		_spinButton = GetTemplateChild("PART_SpinButton") as SpinButton;
 		_contentPresenter = GetTemplateChild("PART_ContentPresenter") as mux.FrameworkElement;
+		_background = GetTemplateChild("PART_Background") as mux.FrameworkElement;
+		_contentColumn = GetTemplateChild("PART_ContentColumn") as muc.ColumnDefinition;
 
 		if (_spinButton != null)
 		{
 			_spinButton.UpClicked += SpinButton_UpClicked;
 			_spinButton.DownClicked += SpinButton_DownClicked;
+			_spinButton.SizeChanged += SpinButton_SizeChanged;
 		}
 
 		UpdateTemplateState();
+	}
+
+	protected override void OnContentChanged(object oldContent, object newContent)
+	{
+		base.OnContentChanged(oldContent, newContent);
+		if (oldContent is EtoTextBox oldTextBox)
+			oldTextBox.Loaded -= TextBox_Loaded;
+		if (newContent is EtoTextBox newTextBox)
+			newTextBox.Loaded += TextBox_Loaded;
+		UpdateSpinButtonSpace();
+	}
+
+	void TextBox_Loaded(object sender, mux.RoutedEventArgs e) => UpdateSpinButtonSpace();
+
+	void SpinButton_SizeChanged(object sender, mux.SizeChangedEventArgs e) => UpdateSpinButtonSpace();
+
+	// the spin buttons sit over the text box, so it leaves room for them like NumberBox does
+	void UpdateSpinButtonSpace()
+	{
+		if (Content is not EtoTextBox textBox || textBox.GetPart("SpinButtonsColumn") is not muc.ColumnDefinition column)
+			return;
+		var width = ShowButtonSpinner && _spinButton != null ? _spinButton.ActualWidth : 0;
+		column.Width = new mux.GridLength(width);
 	}
 
 	void SpinButton_UpClicked(object sender, mux.RoutedEventArgs e) => RaiseSpin(SpinDirection.Increase);
@@ -148,6 +181,13 @@ public sealed class EtoButtonSpinner : muc.ContentControl
 
 		if (_contentPresenter != null)
 			_contentPresenter.Visibility = ShowContentArea ? mux.Visibility.Visible : mux.Visibility.Collapsed;
+		if (_background != null)
+			_background.Visibility = ShowContentArea ? mux.Visibility.Collapsed : mux.Visibility.Visible;
+		// without content the buttons stay at the start rather than leaving an empty area before them
+		if (_contentColumn != null)
+			_contentColumn.Width = ShowContentArea ? new mux.GridLength(1, mux.GridUnitType.Star) : mux.GridLength.Auto;
+
+		UpdateSpinButtonSpace();
 	}
 
 	void EtoButtonSpinner_IsEnabledChanged(object sender, mux.DependencyPropertyChangedEventArgs e)

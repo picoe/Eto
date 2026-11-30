@@ -6,6 +6,8 @@ public class EtoTextBox : muc.TextBox
 {
 	public IWinUIFrameworkElement? Handler { get; set; }
 
+	internal mux.DependencyObject? GetPart(string name) => GetTemplateChild(name);
+
 	protected override wf.Size MeasureOverride(wf.Size availableSize)
 	{
 		return Handler?.MeasureOverride(availableSize, base.MeasureOverride) ?? base.MeasureOverride(availableSize);

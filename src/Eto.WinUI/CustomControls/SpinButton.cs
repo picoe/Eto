@@ -41,10 +41,10 @@ public sealed class SpinButton : muc.Control
 	{
 		base.OnApplyTemplate();
 
-		if (GetTemplateChild("UpButton") is muc.Button upBtn)
+		if (GetTemplateChild("UpButton") is muc.Primitives.ButtonBase upBtn)
 			upBtn.Click += (s, e) => UpClicked?.Invoke(this, e);
 
-		if (GetTemplateChild("DownButton") is muc.Button downBtn)
+		if (GetTemplateChild("DownButton") is muc.Primitives.ButtonBase downBtn)
 			downBtn.Click += (s, e) => DownClicked?.Invoke(this, e);
 	}
 

@@ -17,6 +17,9 @@ public class TextStepperHandler : WinUIControl<EtoButtonSpinner, TextStepper, Te
 			Handler = this,
 			HorizontalAlignment = mux.HorizontalAlignment.Stretch
 		};
+		// NumberBox's text box style has a column to leave room for the spin buttons
+		if (mux.Application.Current.Resources.TryGetValue("NumberBoxTextBoxStyle", out var style) && style is mux.Style textBoxStyle)
+			_textBox.Style = textBoxStyle;
 	}
 
 	public override mux.FrameworkElement FocusControl => _textBox;
@@ -27,8 +30,8 @@ public class TextStepperHandler : WinUIControl<EtoButtonSpinner, TextStepper, Te
 
 	public override Color BackgroundColor
 	{
-		get => Control.Background.ToEtoColor();
-		set => Control.Background = value.ToWinUIBrush();
+		get => _textBox.Background.ToEtoColor();
+		set => _textBox.Background = value.ToWinUIBrush();
 	}
 
 	public override Color TextColor
@@ -228,12 +231,12 @@ public class TextStepperHandler : WinUIControl<EtoButtonSpinner, TextStepper, Te
 			if (!_textBox.IsLoaded)
 				return inset;
 
-			// include the space around the text box, such as the spinner buttons
+			// include the space around the text box, and the spin buttons that sit inside it
 			var offset = GetTextBoxOffset();
 			return new PaddingF(
 				offset.X + inset.Left,
 				offset.Y + inset.Top,
-				(float)(Control.ActualWidth - offset.X - _textBox.ActualWidth) + inset.Right,
+				(float)(Control.ActualWidth - offset.X - _textBox.ActualWidth + Control.SpinButtonWidth) + inset.Right,
 				(float)(Control.ActualHeight - offset.Y - _textBox.ActualHeight) + inset.Bottom
 			);
 		}
