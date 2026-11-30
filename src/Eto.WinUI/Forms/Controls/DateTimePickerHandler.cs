@@ -4,16 +4,6 @@ using Windows.System;
 
 namespace Eto.WinUI.Forms.Controls;
 
-class EtoDateTimePickerGrid : global::Eto.WinUI.Forms.EtoGrid
-{
-	public IWinUIFrameworkElement? Handler { get; set; }
-
-	protected override wf.Size MeasureOverride(wf.Size constraint)
-	{
-		return Handler?.MeasureOverride(constraint, base.MeasureOverride) ?? base.MeasureOverride(constraint);
-	}
-}
-
 public class DateTimePickerHandler : WinUIBorderedControl<muc.Grid, DateTimePicker, DateTimePicker.ICallback>, DateTimePicker.IHandler
 {
 	const double DateWidth = 120;
@@ -51,7 +41,7 @@ public class DateTimePickerHandler : WinUIBorderedControl<muc.Grid, DateTimePick
 		_mode == DateTimePickerMode.DateTime ? DateTimeWidth : _mode == DateTimePickerMode.Time ? TimeWidth : DateWidth,
 		double.NaN);
 
-	protected override muc.Grid CreateControl() => new EtoDateTimePickerGrid { Handler = this };
+	protected override muc.Grid CreateControl() => new global::Eto.WinUI.Forms.EtoGrid { Handler = this };
 
 	public DateTimePickerHandler()
 	{

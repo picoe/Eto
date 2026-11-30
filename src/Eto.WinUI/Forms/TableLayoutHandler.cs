@@ -2,7 +2,14 @@ namespace Eto.WinUI.Forms;
 
 public class EtoGrid : muc.Grid
 {
+	public IWinUIFrameworkElement? Handler { get; set; }
+
 	protected override sw.Size MeasureOverride(sw.Size constraint)
+	{
+		return Handler?.MeasureOverride(constraint, MeasureGrid) ?? MeasureGrid(constraint);
+	}
+
+	sw.Size MeasureGrid(sw.Size constraint)
 	{
 		var size = base.MeasureOverride(constraint);
 
@@ -77,7 +84,6 @@ public class EtoGrid : muc.Grid
 
 public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.ICallback>, TableLayout.IHandler
 {
-	readonly muc.Border border;
 	Size spacing;
 	Control?[,]? controls;
 	bool[]? columnScale;
@@ -88,22 +94,18 @@ public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.
 
 	public TableLayoutHandler()
 	{
-		Control = new EtoGrid { };
-		border = new muc.Border();//new EtoBorder { Handler = this };
-		border.Padding = Padding.Empty.ToWinUI();
+		// Border is sealed in WinUI so it can't enforce our size; the grid has its own padding and background instead
+		Control = new EtoGrid { Handler = this };
 	}
 
 	public Size Adjust { get; set; }
 
-	public override mux.FrameworkElement ContainerControl
-	{
-		get { return border; }
-	}
+	public override mux.FrameworkElement ContainerControl => Control;
 
 	public override Color BackgroundColor
 	{
-		get { return border.Background.ToEtoColor(); }
-		set { border.Background = value.ToWinUIBrush(); }
+		get => Control.Background.ToEtoColor();
+		set => Control.Background = value.ToWinUIBrush();
 	}
 
 	bool IsColumnScaled(int column) => columnScale[column] || column == lastColumnScale;
@@ -119,9 +121,6 @@ public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.
 		rowScale = new bool[rows];
 		lastColumnScale = cols - 1;
 		lastRowScale = rows - 1;
-
-		// set child here as we get a NRE when using in this in a custom cell if used before created.
-		border.Child = Control;
 
 		for (int i = 0; i < cols; i++) Control.ColumnDefinitions.Add(new muc.ColumnDefinition());
 		for (int i = 0; i < rows; i++) Control.RowDefinitions.Add(new muc.RowDefinition());
@@ -342,8 +341,8 @@ public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.
 
 	public Padding Padding
 	{
-		get { return border.Padding.ToEto(); }
-		set { border.Padding = value.ToWinUI(); }
+		get => Control.Padding.ToEto();
+		set => Control.Padding = value.ToWinUI();
 	}
 
 	void Remove(int x, int y)

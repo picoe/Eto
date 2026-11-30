@@ -153,7 +153,16 @@ public abstract partial class WinUIFrameworkElement<TControl, TWidget, TCallback
 		set => ContainerControl.Visibility = value ? mux.Visibility.Visible : mux.Visibility.Collapsed;
 	}
 	public IEnumerable<string> SupportedPlatformCommands { get; }
-	public Point Location { get; }
+	public Point Location
+	{
+		get
+		{
+			var parent = Widget.VisualParent?.GetContainerControl();
+			if (parent == null || ContainerControl.XamlRoot == null || parent.XamlRoot != ContainerControl.XamlRoot)
+				return Point.Empty;
+			return ContainerControl.TransformToVisual(parent).TransformPoint(new sw.Point(0, 0)).ToEtoPoint();
+		}
+	}
 	public string ToolTip { get; set; }
 	public int TabIndex { get; set; } = int.MaxValue;
 
