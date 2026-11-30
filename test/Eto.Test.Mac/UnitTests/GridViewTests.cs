@@ -169,6 +169,38 @@ namespace Eto.Test.Mac.UnitTests
 			});
 		}
 
+		static NSTableColumn NativeColumn(GridColumn column) => ((GridColumnHandler)column.Handler).Control;
+
+		static void ReplaceColumns(TreeGridView tree)
+		{
+			tree.Columns.Clear();
+			tree.Columns.Add(new GridColumn { DataCell = new CheckBoxCell(1) });
+			tree.Columns.Add(new GridColumn { DataCell = new TextBoxCell(0) });
+		}
+
+		[TestCase(false)]
+		[TestCase(true)]
+		public void ClearingColumnsShouldMoveExpanderToNewFirstColumn(bool afterLoaded)
+		{
+			Shown(form =>
+			{
+				var tree = new TreeGridView { Size = new Size(200, 200) };
+				tree.Columns.Add(new GridColumn { DataCell = new TextBoxCell(0) });
+				if (!afterLoaded)
+					ReplaceColumns(tree);
+				form.Content = tree;
+				return tree;
+			}, tree =>
+			{
+				if (afterLoaded)
+					ReplaceColumns(tree);
+
+				var outline = ((TreeGridViewHandler)tree.Handler).Control;
+				Assert.That(outline.TableColumns(), Is.EqualTo(tree.Columns.Select(NativeColumn).ToArray()), "Native columns should match");
+				Assert.That(outline.OutlineTableColumn, Is.SameAs(NativeColumn(tree.Columns[0])), "Expander should be in the first column");
+			});
+		}
+
 		[Test]
 		public void ScrollingAfterStoreShrinksWithoutReloadShouldNotThrow()
 		{

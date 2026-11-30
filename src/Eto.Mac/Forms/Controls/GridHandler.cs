@@ -227,6 +227,8 @@ namespace Eto.Mac.Forms.Controls
 			}
 		}
 
+		protected virtual void RemoveTableColumn(NSTableColumn tableColumn) => Control.RemoveColumn(tableColumn);
+
 		public GridColumnHandler GetColumn(NSTableColumn tableColumn)
 		{
 			if (tableColumn == null)
@@ -269,7 +271,7 @@ namespace Eto.Mac.Forms.Controls
 				var columns = new List<NSTableColumn>(outline.TableColumns());
 				for (int i = index; i < columns.Count; i++)
 				{
-					outline.RemoveColumn(columns[i]);
+					Handler.RemoveTableColumn(columns[i]);
 				}
 				var colhandler = (GridColumnHandler)item.Handler;
 				columns.Insert(index, colhandler.Control);
@@ -292,7 +294,7 @@ namespace Eto.Mac.Forms.Controls
 				var columns = new List<NSTableColumn>(outline.TableColumns());
 				for (int i = index; i < columns.Count; i++)
 				{
-					outline.RemoveColumn(columns[i]);
+					Handler.RemoveTableColumn(columns[i]);
 				}
 				columns.RemoveAt(index);
 				for (int i = index; i < columns.Count; i++)
@@ -309,7 +311,7 @@ namespace Eto.Mac.Forms.Controls
 			public override void RemoveAllItems()
 			{
 				foreach (var col in Handler.Control.TableColumns())
-					Handler.Control.RemoveColumn(col);
+					Handler.RemoveTableColumn(col);
 				if (Handler.Loaded)
 					Handler.UpdateColumns();
 			}
