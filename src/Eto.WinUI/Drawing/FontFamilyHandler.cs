@@ -68,9 +68,10 @@ public class FontFamilyHandler : WidgetHandler<FontFamily>, FontFamily.IHandler
 		if (_faces != null)
 			return _faces;
 		var set = FontSet ?? SystemFontSet;
-		var familyName = FamilyName;
-		_faces = set.Fonts
-			.Where(r => r.Simulations == CanvasFontSimulations.None && r.FamilyNames.Values.Any(n => string.Equals(n, familyName, StringComparison.OrdinalIgnoreCase)))
+		// scanning every face in the set wraps each one in a WinRT object, which takes hundreds of milliseconds
+		using var matches = set.GetMatchingFonts([new CanvasFontProperty(CanvasFontPropertyIdentifier.FamilyName, FamilyName, string.Empty)]);
+		_faces = matches.Fonts
+			.Where(r => r.Simulations == CanvasFontSimulations.None)
 			.ToArray();
 		return _faces;
 	}
