@@ -54,6 +54,31 @@ public class CheckBoxHandler : WinUIControl<muc.CheckBox, CheckBox, CheckBox.ICa
 		set => Control.IsThreeState = value;
 	}
 
+	// WinUI's template swaps the background for these theme brushes when checked, hovered or pressed
+	static readonly string[] s_backgroundKeys =
+	{
+		"CheckBoxBackgroundUnchecked", "CheckBoxBackgroundUncheckedPointerOver", "CheckBoxBackgroundUncheckedPressed", "CheckBoxBackgroundUncheckedDisabled",
+		"CheckBoxBackgroundChecked", "CheckBoxBackgroundCheckedPointerOver", "CheckBoxBackgroundCheckedPressed", "CheckBoxBackgroundCheckedDisabled",
+		"CheckBoxBackgroundIndeterminate", "CheckBoxBackgroundIndeterminatePointerOver", "CheckBoxBackgroundIndeterminatePressed", "CheckBoxBackgroundIndeterminateDisabled",
+	};
+
+	public override Color BackgroundColor
+	{
+		get => base.BackgroundColor;
+		set
+		{
+			base.BackgroundColor = value;
+			var brush = Control.Background;
+			foreach (var key in s_backgroundKeys)
+			{
+				if (value.A > 0)
+					Control.Resources[key] = brush;
+				else
+					Control.Resources.Remove(key);
+			}
+		}
+	}
+
 	// WinUI's style gives it a minimum width of 120, so it would be wider than its content
 	protected override muc.CheckBox CreateControl() => new() { MinWidth = 0 };
 

@@ -38,7 +38,8 @@ internal static class Program
 
 		yield return typeof(Eto.Test.MainForm).Assembly;
 #if WINUI
-		// the WinUI build only has the WinUI backend, which has no platform-specific fixtures yet
+		// WinUI-specific fixtures from test/Eto.Test.WinUI/UnitTests
+		yield return typeof(Eto.Test.WinUI.UnitTests.CheckBoxTests).Assembly;
 #elif WINDOWS || NETFRAMEWORK
 		if (Platform.Instance.IsWpf)
 		{
