@@ -25,7 +25,21 @@ public class NumericStepperHandler : WinUIBorderedControl<muc.NumberBox, Numeric
 	Font? _font;
 	int _suppressNative;
 
-	protected override wf.Size DefaultSize => new wf.Size(120, double.NaN);
+	// the spin buttons sit inside the text box, so add their width to leave as much room to edit as a TextBox
+	protected override wf.Size DefaultSize => new wf.Size(100 + GetSpinButtonsWidth(), double.NaN);
+
+	double GetSpinButtonsWidth()
+	{
+		// measured before Loaded, so the parts may not have been looked up yet
+		_upSpinButton ??= FindTemplatePart<muc.Control>(Control, "UpSpinButton");
+		_downSpinButton ??= FindTemplatePart<muc.Control>(Control, "DownSpinButton");
+		double width = 0;
+		if (_upSpinButton?.Visibility == mux.Visibility.Visible)
+			width += _upSpinButton.DesiredSize.Width;
+		if (_downSpinButton?.Visibility == mux.Visibility.Visible)
+			width += _downSpinButton.DesiredSize.Width;
+		return width;
+	}
 
 	protected override bool PreventUserResize => true;
 

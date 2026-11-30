@@ -6,6 +6,22 @@ namespace Eto.Test.UnitTests.Forms.Controls
 	public class NumericStepperTests : TestBase
 	{
 		[Test]
+		public void DefaultSizeShouldBeAboutAsWideAsTextStepper()
+		{
+			TextStepper textStepper = null;
+			Shown(form =>
+			{
+				textStepper = new TextStepper();
+				var numericStepper = new NumericStepper();
+				form.Content = new StackLayout { HorizontalContentAlignment = HorizontalAlignment.Left, Items = { textStepper, numericStepper } };
+				return numericStepper;
+			}, numericStepper =>
+			{
+				Assert.That(numericStepper.Width, Is.GreaterThanOrEqualTo(textStepper.Width * 0.8), "NumericStepper should leave about as much room to edit as a TextStepper");
+			});
+		}
+
+		[Test]
 		public void DefaultValuesShouldBeCorrect()
 		{
 			Invoke(() =>
