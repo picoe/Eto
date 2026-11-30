@@ -81,13 +81,20 @@ public class DrawableHandler : WinUIBorderedContainer<CanvasControl, Drawable, D
 		var weak = new WeakReference<DrawableHandler>(this);
 		_surface.Loaded += (s, e) =>
 		{
-			if (weak.TryGetTarget(out var handler) && !handler._surface.Children.Contains(handler.Control))
+			if (!weak.TryGetTarget(out var handler))
+				return;
+			if (!handler._surface.Children.Contains(handler.Control))
 				handler._surface.Children.Insert(0, handler.Control);
+			if (!handler._surface.Children.Contains(handler._contentHost))
+				handler._surface.Children.Add(handler._contentHost);
 		};
 		_surface.Unloaded += (s, e) =>
 		{
-			if (weak.TryGetTarget(out var handler) && !handler._surface.IsLoaded)
-				handler._surface.Children.Remove(handler.Control);
+			if (!weak.TryGetTarget(out var handler) || handler._surface.IsLoaded)
+				return;
+			handler._surface.Children.Remove(handler.Control);
+			// otherwise the surface keeps the content, and so this control and its parents, alive after it is removed
+			handler._surface.Children.Remove(handler._contentHost);
 		};
 		Control.Draw += (s, e) =>
 		{
