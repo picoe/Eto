@@ -24,7 +24,8 @@ public class TextStepperHandler : WinUIControl<EtoButtonSpinner, TextStepper, Te
 
 	public override mux.FrameworkElement FocusControl => _textBox;
 
-	protected override wf.Size DefaultSize => new wf.Size(100, _textBox.MinHeight);
+	// the spin buttons sit inside the text box, so add their width to leave as much room to edit as a TextBox
+	protected override wf.Size DefaultSize => new wf.Size(100 + Control.SpinButtonWidth, _textBox.MinHeight);
 
 	protected override bool PreventUserResize => true;
 
