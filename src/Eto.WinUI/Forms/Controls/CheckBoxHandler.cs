@@ -1,5 +1,23 @@
 namespace Eto.WinUI.Forms.Controls;
 
+public class EtoCheckBox : muc.CheckBox
+{
+	readonly CheckLabelAlignment _alignment;
+
+	public EtoCheckBox(Func<string?> getText)
+	{
+		_alignment = new CheckLabelAlignment(this, getText);
+	}
+
+	protected override void OnApplyTemplate()
+	{
+		base.OnApplyTemplate();
+		_alignment.OnApplyTemplate(GetTemplateChild("RootGrid"));
+	}
+
+	protected override wf.Size MeasureOverride(wf.Size availableSize) => _alignment.Measure(availableSize, base.MeasureOverride);
+}
+
 public class CheckBoxHandler : WinUIControl<muc.CheckBox, CheckBox, CheckBox.ICallback>, CheckBox.IHandler
 {
 	readonly muc.TextBlock _textBlock = new();
@@ -80,7 +98,7 @@ public class CheckBoxHandler : WinUIControl<muc.CheckBox, CheckBox, CheckBox.ICa
 	}
 
 	// WinUI's style gives it a minimum width of 120, so it would be wider than its content
-	protected override muc.CheckBox CreateControl() => new() { MinWidth = 0 };
+	protected override muc.CheckBox CreateControl() => new EtoCheckBox(() => _text) { MinWidth = 0 };
 
 	protected override void Initialize()
 	{

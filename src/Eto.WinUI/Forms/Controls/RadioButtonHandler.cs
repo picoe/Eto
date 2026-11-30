@@ -1,5 +1,25 @@
 namespace Eto.WinUI.Forms.Controls;
 
+public class EtoRadioButton : muc.RadioButton
+{
+	readonly CheckLabelAlignment _alignment;
+
+	public EtoRadioButton(Func<string?> getText)
+	{
+		_alignment = new CheckLabelAlignment(this, getText);
+		// keeps the height its glyph area used to give it, the same as a check box
+		MinHeight = 32;
+	}
+
+	protected override void OnApplyTemplate()
+	{
+		base.OnApplyTemplate();
+		_alignment.OnApplyTemplate(GetTemplateChild("RootGrid"));
+	}
+
+	protected override wf.Size MeasureOverride(wf.Size availableSize) => _alignment.Measure(availableSize, base.MeasureOverride);
+}
+
 public class RadioButtonHandler : WinUIControl<muc.RadioButton, RadioButton, RadioButton.ICallback>, RadioButton.IHandler
 {
 	readonly muc.TextBlock _textBlock = new();
@@ -61,7 +81,7 @@ public class RadioButtonHandler : WinUIControl<muc.RadioButton, RadioButton, Rad
 	}
 
 	// WinUI's style gives it a minimum width of 120, so it would be wider than its content
-	protected override muc.RadioButton CreateControl() => new() { GroupName = Guid.NewGuid().ToString(), MinWidth = 0 };
+	protected override muc.RadioButton CreateControl() => new EtoRadioButton(() => _text) { GroupName = Guid.NewGuid().ToString(), MinWidth = 0 };
 
 	public RadioButton? Controller
 	{
