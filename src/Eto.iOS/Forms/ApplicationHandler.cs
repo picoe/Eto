@@ -127,6 +127,8 @@ namespace Eto.iOS.Forms
 			}
 		}
 
+		public Icon Icon => null;
+
 		public string BadgeLabel
 		{
 			get { return UIApplication.SharedApplication.ApplicationIconBadgeNumber > 0 ? Convert.ToString(UIApplication.SharedApplication.ApplicationIconBadgeNumber) : null; }

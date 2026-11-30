@@ -36,4 +36,10 @@
     <ProjectReference Include="..\Eto\Eto.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\Win32ApplicationIcon.cs">
+      <Link>Win32ApplicationIcon.cs</Link>
+    </Compile>
+  </ItemGroup>
+
 </Project>

@@ -194,6 +194,8 @@ public class ApplicationHandler : WidgetHandler<sw.Application, Application, App
 		return ThemeStyle.Light;
 	}
 
+	public Icon Icon => Win32ApplicationIcon.GetIcoData() is byte[] data ? new Icon(new MemoryStream(data)) : null;
+
 	public bool IsActive
 	{
 		get => _isActive ?? Win32.ApplicationIsActivated();

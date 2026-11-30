@@ -78,6 +78,9 @@ You do not need to use any of the classes of this assembly (unless customizing t
     <Compile Include="..\Eto.Wpf\Win32.dib.cs">
       <Link>Win32.dib.cs</Link>
     </Compile>
+    <Compile Include="..\Shared\Win32ApplicationIcon.cs">
+      <Link>Win32ApplicationIcon.cs</Link>
+    </Compile>
     <Compile Include="..\Shared\Conversions.cs">
       <Link>Conversions.cs</Link>
     </Compile>

@@ -163,6 +163,39 @@ namespace Eto.GtkSharp.Forms
 		{
 		}
 
+		static readonly int[] s_iconSizes = { 16, 24, 32, 48, 64, 128, 256 };
+
+		public Icon Icon
+		{
+			get
+			{
+				// icons the app gave all its windows, otherwise the one installed for its .desktop file
+				var pixbufs = Gtk.Window.DefaultIconList;
+				if (pixbufs != null && pixbufs.Length > 0)
+					return new Icon(pixbufs.Select(r => IconFrame.FromControlObject(1, new Bitmap(new BitmapHandler(r.Copy())))));
+
+				var name = Helper.AppId;
+				var theme = Gtk.IconTheme.Default;
+				if (string.IsNullOrEmpty(name) || theme == null || !theme.HasIcon(name))
+					return null;
+				var frames = new List<IconFrame>();
+				foreach (var size in s_iconSizes)
+				{
+					try
+					{
+						var pixbuf = theme.LoadIcon(name, size, Gtk.IconLookupFlags.ForceSize);
+						if (pixbuf != null)
+							frames.Add(IconFrame.FromControlObject(1, new Bitmap(new BitmapHandler(pixbuf))));
+					}
+					catch (GLib.GException)
+					{
+						// the theme may not be able to render every size
+					}
+				}
+				return frames.Count > 0 ? new Icon(frames) : null;
+			}
+		}
+
 		public bool IsActive
 		{
 			get
