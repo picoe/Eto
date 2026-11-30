@@ -108,8 +108,23 @@ public class GraphicsHandler : WidgetHandler<CanvasDrawingSession, Graphics>, Gr
 
 	public void Clear(SolidBrush brush)
 	{
-		ResetClip();
-		Control.Clear(brush?.Color.ToWinUI() ?? Colors.Transparent.ToWinUI());
+		var color = brush?.Color.ToWinUI() ?? Colors.Transparent.ToWinUI();
+		if (_clipResource is not CanvasGeometry clipGeometry)
+		{
+			Control.Clear(color);
+			return;
+		}
+
+		// a layer is blended over what's beneath it, so clearing inside one can't erase; replace the pixels under the clip outside of it instead
+		_clipLayer?.Dispose();
+		var transform = Control.Transform;
+		var blend = Control.Blend;
+		Control.Transform = Matrix3x2.Identity;
+		Control.Blend = CanvasBlend.Copy;
+		Control.FillGeometry(clipGeometry, color);
+		Control.Blend = blend;
+		Control.Transform = transform;
+		_clipLayer = CreateDeviceLayer(clipGeometry);
 	}
 
 	public void CreateFromImage(Bitmap image)
