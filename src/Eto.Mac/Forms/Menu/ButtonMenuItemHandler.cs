@@ -18,6 +18,9 @@ namespace Eto.Mac.Forms.Menu
 		where TWidget: MenuItem
 		where TCallback: MenuItem.ICallback
 	{
+		static readonly Selector selSetPreferredImageVisibility = new Selector("setPreferredImageVisibility:");
+		static readonly bool supportsPreferredImageVisibility = ObjCExtensions.InstancesRespondToSelector<NSMenuItem>(selSetPreferredImageVisibility.Handle);
+
 		Image image;
 		string text;
 		bool showImage = ShowImageDefault;
@@ -112,6 +115,13 @@ namespace Eto.Mac.Forms.Menu
 		void SetImage()
 		{
 			Control.Image = ShowImage ? image.ToNS(16) : null;
+
+			// macOS 27+ hides menu item images by default for apps linked against its SDK.
+			if (supportsPreferredImageVisibility)
+			{
+				// NSMenuItemImageVisibilityVisible = 1, Automatic = 0
+				Messaging.void_objc_msgSend_IntPtr(Control.Handle, selSetPreferredImageVisibility.Handle, (IntPtr)(ShowImage ? 1 : 0));
+			}
 		}
 
 		MenuItem IMenuActionHandler.Widget => Widget;
