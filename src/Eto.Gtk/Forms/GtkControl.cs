@@ -1371,8 +1371,13 @@ namespace Eto.GtkSharp.Forms
 			get
 			{
 				var pt = Control.Allocation.Location.ToEto();
+				// not allocated yet
 				if (pt.X == -1 && pt.Y == -1)
 					return Point.Empty;
+				// allocations are relative to the nearest native window rather than the parent
+				var parent = Widget.VisualParent?.GetContainerWidget();
+				if (parent != null && ContainerControl.TranslateCoordinates(parent, 0, 0, out var x, out var y))
+					return new Point(x, y);
 				return pt;
 			}
 		}

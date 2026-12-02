@@ -72,6 +72,24 @@ namespace Eto.Test.UnitTests.Forms.Layout
 				Assert.That(childPanel.Height, Is.EqualTo(panel.Width), "#3");
 			});
 		}
+
+		[Test]
+		public void LocationShouldBeRelativeToParent()
+		{
+			PixelLayout layout = null;
+			Panel child = null;
+			Shown(form =>
+			{
+				child = new Panel { Size = new Size(40, 20) };
+				layout = new PixelLayout { Size = new Size(200, 50) };
+				layout.Add(child, 10, 15);
+				// offset the layout from the window's edge
+				form.Content = new TableLayout(new TableRow(new Panel { Size = new Size(60, 20) }, layout, null), null);
+			}, () =>
+			{
+				Assert.That(child.Location, Is.EqualTo(new Point(10, 15)));
+			});
+		}
 		
 	}
 }
