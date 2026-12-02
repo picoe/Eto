@@ -291,15 +291,17 @@ namespace Eto.WinForms.Forms
 			var top = padding.Top;
 			for (int y = 0; y < heights.Length; y++)
 			{
-				var left = padding.Left;
+				// from the leading edge, which is the right edge in right-to-left
+				var leading = IsRightToLeft ? padding.Right : padding.Left;
 				for (int x = 0; x < widths.Length; x++)
 				{
 					var view = views[x, y];
 					if (view != null && view.Visible)
 					{
+						var left = IsRightToLeft ? clientSize.Width - leading - widths[x] : leading;
 						WindowsControl.SetLayoutBounds(view.GetContainerControl(), new sd.Rectangle(left, top, widths[x], heights[y]));
 					}
-					left += widths[x] + spacingWidth;
+					leading += widths[x] + spacingWidth;
 				}
 				top += heights[y] + spacingHeight;
 			}
@@ -323,12 +325,20 @@ namespace Eto.WinForms.Forms
 
 		public Padding Padding
 		{
-			get { return Control.DeviceUnitsToLogical(Control.Padding); }
+			get { return Control.DeviceUnitsToLogical(Control.Padding, IsRightToLeft); }
 			set
 			{
 				ClearMeasureCache();
-				Control.Padding = Control.LogicalToDeviceUnits(value);
+				Control.Padding = Control.LogicalToDeviceUnits(value, IsRightToLeft);
 			}
+		}
+
+		protected override void OnLayoutDirectionChanged()
+		{
+			base.OnLayoutDirectionChanged();
+			ClearMeasureCache();
+			Control.Padding = Control.Padding.SwapSides();
+			Control.PerformLayout();
 		}
 
 		public void Add(Control child, int x, int y)
