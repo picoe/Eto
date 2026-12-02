@@ -426,7 +426,7 @@ namespace Eto.Wpf.Forms.Controls
 			if (element == null)
 				return;
 			_mousePanActive = true;
-			_lastMousePosition = e.GetPosition(element);
+			_lastMousePosition = e.GetPosition(element).FlipForFlowDirection(element);
 			_lastMouseTime = DateTime.UtcNow;
 			element.CaptureMouse();
 		}
@@ -438,7 +438,7 @@ namespace Eto.Wpf.Forms.Controls
 			var element = Element;
 			if (element == null)
 				return;
-			var position = e.GetPosition(element);
+			var position = e.GetPosition(element).FlipForFlowDirection(element);
 			var dx = position.X - _lastMousePosition.X;
 			var dy = position.Y - _lastMousePosition.Y;
 			var now = DateTime.UtcNow;

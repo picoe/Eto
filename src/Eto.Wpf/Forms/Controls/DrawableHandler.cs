@@ -392,7 +392,8 @@ namespace Eto.Wpf.Forms.Controls
 				// only show tiles in the visible rect of the scrollable
 				var visibleRect = new Rectangle(scroll.VisibleRect.Size);
 				var scrollableHandler = (ScrollableHandler)scroll.Handler;
-				visibleRect.Offset(-Control.TranslatePoint(new sw.Point(), scrollableHandler.ContentControl).ToEtoPoint());
+				var contentControl = scrollableHandler.ContentControl;
+				visibleRect.Offset(-Control.TranslatePoint(new sw.Point(), contentControl).FlipForFlowDirection(contentControl).ToEtoPoint());
 				rect.Intersect(visibleRect);
 			}
 
@@ -592,6 +593,12 @@ namespace Eto.Wpf.Forms.Controls
 					Control.Focusable = value;
 				}
 			}
+		}
+
+		public override void SetLayoutDirection(LayoutDirection direction)
+		{
+			// drawing and mouse locations aren't mirrored; child controls get their direction explicitly
+			ContainerControl.FlowDirection = sw.FlowDirection.LeftToRight;
 		}
 
 		public override void SetContainerContent(sw.FrameworkElement content)
