@@ -9,6 +9,7 @@ public class ThemedAboutDialogHandler : WidgetHandler<Dialog, AboutDialog, About
 	string license;
 	DynamicLayout layout;
 	ImageView image;
+	Image logo;
 	Label labelCopyright, labelProgramName, labelProgramDescription, labelVersion;
 	LinkButton linkWebsite;
 	Uri uriWebsite;
@@ -131,8 +132,12 @@ public class ThemedAboutDialogHandler : WidgetHandler<Dialog, AboutDialog, About
 	/// <value>The application logo.</value>
 	public Image Logo
 	{
-		get { return image.Image; }
-		set { image.Image = value; }
+		get { return logo; }
+		set
+		{
+			logo = value;
+			image.Image = value;
+		}
 	}
 
 	/// <summary>
@@ -218,6 +223,9 @@ public class ThemedAboutDialogHandler : WidgetHandler<Dialog, AboutDialog, About
 
 		if (!string.IsNullOrEmpty(license))
 			textArea2.Text = license;
+
+		// show the application's icon like the system about panels do
+		image.Image = logo ?? Application.Instance?.Icon?.WithSize(128, 128);
 
 		layout.Parent?.Remove(layout);
 

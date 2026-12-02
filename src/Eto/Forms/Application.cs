@@ -733,6 +733,16 @@ public class Application : Widget
 	public bool IsActive => Handler.IsActive;
 
 	/// <summary>
+	/// Gets the application's own icon, as the system shows it, or null if it has none.
+	/// </summary>
+	/// <remarks>
+	/// On Windows this is the icon embedded in the executable (its ApplicationIcon), on macOS the dock icon,
+	/// and on Gtk the default window icon or the icon installed for the app's LinuxAppId.
+	/// </remarks>
+	/// <since>2.14</since>
+	public Icon Icon => Handler.Icon;
+
+	/// <summary>
 	/// Advanced. Runs an iteration of the main UI loop when you are blocking the UI thread with logic.
 	/// </summary>
 	/// <remarks>
@@ -974,6 +984,13 @@ public class Application : Widget
 		/// Gets a value indicating that the application is currently the active application
 		/// </summary>
 		bool IsActive { get; }
+
+		/// <summary>
+		/// Gets the application's own icon, as the system shows it, or null if it has none.
+		/// </summary>
+		/// <since>2.14</since>
+		Icon Icon { get; }
+
 		/// <summary>
 		/// Gets or sets the current visual theme of the application.
 		/// </summary>

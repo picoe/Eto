@@ -17,7 +17,6 @@ namespace Eto.Test.Commands
 			base.OnExecuted(e);
 
 			var about = new AboutDialog();
-			about.Logo = TestIcons.TestIcon;
 			about.WebsiteLabel = "Eto Forms Website";
 			about.Website = new Uri("https://github.com/picoe/Eto");
 

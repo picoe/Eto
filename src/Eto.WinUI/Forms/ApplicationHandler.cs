@@ -11,6 +11,8 @@ public class ApplicationHandler : WidgetHandler<mux.Application, Application, Ap
 	public string? BadgeLabel { get; set; }
 	public bool IsActive { get; }
 
+	public Icon? Icon => Win32ApplicationIcon.GetIcoData() is byte[] data ? new Icon(new MemoryStream(data)) : null;
+
 	public ApplicationHandler()
 	{
 		Control = mux.Application.Current;

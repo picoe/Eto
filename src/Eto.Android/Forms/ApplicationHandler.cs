@@ -44,6 +44,8 @@ namespace Eto.Android.Forms
 
 		public bool IsActive => true;
 
+		public Icon Icon => null;
+
 		// TODO: This should not be publicly settable
 		public a.App.Activity MainActivity { get; set; }
 

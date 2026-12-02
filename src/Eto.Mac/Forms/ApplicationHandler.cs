@@ -390,6 +390,8 @@ namespace Eto.Mac.Forms
 
 		public bool IsActive => Control.Active;
 
+		public Icon Icon => Control.ApplicationIconImage is NSImage image ? new Icon(new Eto.Mac.Drawing.IconHandler(image)) : null;
+
 		Theme _currentTheme = Themes.System;
 		public Theme Theme
 		{

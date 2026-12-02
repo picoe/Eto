@@ -15,6 +15,8 @@ namespace Eto.WinForms.Forms
 
 		public static ApplicationHandler Instance => Eto.Forms.Application.Instance?.Handler as ApplicationHandler;
 
+		public Icon Icon => Win32ApplicationIcon.GetIcoData() is byte[] data ? new Icon(new MemoryStream(data)) : null;
+
 		bool _isActive;
 		public bool IsActive
 		{
