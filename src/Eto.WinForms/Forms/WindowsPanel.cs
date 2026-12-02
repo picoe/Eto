@@ -74,8 +74,14 @@ namespace Eto.WinForms.Forms
 
 		public virtual Padding Padding
 		{
-			get { return ContainerContentControl.DeviceUnitsToLogical(ContainerContentControl.Padding); }
-			set { ContainerContentControl.Padding = ContainerContentControl.LogicalToDeviceUnits(value); }
+			get { return ContainerContentControl.DeviceUnitsToLogical(ContainerContentControl.Padding, IsRightToLeft); }
+			set { ContainerContentControl.Padding = ContainerContentControl.LogicalToDeviceUnits(value, IsRightToLeft); }
+		}
+
+		protected override void OnLayoutDirectionChanged()
+		{
+			base.OnLayoutDirectionChanged();
+			ContainerContentControl.Padding = ContainerContentControl.Padding.SwapSides();
 		}
 
 		public Control Content
