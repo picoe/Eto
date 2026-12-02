@@ -518,7 +518,8 @@ namespace Eto.Test.UnitTests.Forms
 				form.LayoutDirection = LayoutDirection.RightToLeft;
 				probe = Probe();
 				pixelProbe = Probe();
-				pixelLayout = new PixelLayout { Size = new Size(300, 50) };
+				// fills the row so it's at the window's edge in both directions
+				pixelLayout = new PixelLayout { Height = 50 };
 				pixelLayout.Add(pixelProbe, 10, 10);
 				drawable = new Drawable { Size = new Size(200, 50) };
 				layout = new TableLayout(new TableRow(probe, null), new TableRow(pixelLayout), new TableRow(drawable, null), null);
