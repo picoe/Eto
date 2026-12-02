@@ -665,6 +665,76 @@ namespace Eto.Test.UnitTests.Forms.Controls
 			});
 		}
 
+		void ClearAndAddColumns(T grid)
+		{
+			grid.Columns.Clear();
+			grid.Columns.Add(new GridColumn { HeaderText = "New 1", DataCell = new CheckBoxCell { Binding = Binding.Property((GridTestItem m) => m.BooleanValue) } });
+			grid.Columns.Add(new GridColumn { HeaderText = "New 2", DataCell = new TextBoxCell { Binding = Binding.Property((GridTestItem m) => m.Text) } });
+		}
+
+		void AssertNewColumns(T grid)
+		{
+			Assert.That(grid.Columns.Select(r => r.HeaderText), Is.EqualTo(new[] { "New 1", "New 2" }));
+			Assert.That(grid.Columns.Select(r => r.DisplayIndex), Is.EqualTo(new[] { 0, 1 }));
+		}
+
+		[Test]
+		public void ClearingColumnsThenAddingShouldWork()
+		{
+			Shown(form =>
+			{
+				var grid = new T();
+				grid.Size = new Size(200, 200);
+				grid.Columns.Add(new GridColumn { HeaderText = "Old", DataCell = new TextBoxCell { Binding = Binding.Property((GridTestItem m) => m.Text) } });
+				SetDataStore(grid, CreateDataStore());
+
+				ClearAndAddColumns(grid);
+
+				form.Content = grid;
+				return grid;
+			}, AssertNewColumns);
+		}
+
+		[Test]
+		public void ClearingColumnsThenAddingAfterLoadedShouldWork()
+		{
+			Shown(form =>
+			{
+				var grid = new T();
+				grid.Size = new Size(200, 200);
+				grid.Columns.Add(new GridColumn { HeaderText = "Old", DataCell = new TextBoxCell { Binding = Binding.Property((GridTestItem m) => m.Text) } });
+				SetDataStore(grid, CreateDataStore());
+
+				form.Content = grid;
+				return grid;
+			}, grid =>
+			{
+				ClearAndAddColumns(grid);
+				AssertNewColumns(grid);
+			});
+		}
+
+		[Test]
+		public void InsertingAndRemovingFirstColumnShouldWork()
+		{
+			Shown(form =>
+			{
+				var grid = new T();
+				grid.Size = new Size(200, 200);
+				grid.Columns.Add(new GridColumn { HeaderText = "Old", DataCell = new TextBoxCell { Binding = Binding.Property((GridTestItem m) => m.Text) } });
+				grid.Columns.Add(new GridColumn { HeaderText = "New 2", DataCell = new TextBoxCell(0) });
+				SetDataStore(grid, CreateDataStore());
+
+				form.Content = grid;
+				return grid;
+			}, grid =>
+			{
+				grid.Columns.Insert(0, new GridColumn { HeaderText = "New 1", DataCell = new CheckBoxCell { Binding = Binding.Property((GridTestItem m) => m.BooleanValue) } });
+				grid.Columns.RemoveAt(1);
+				AssertNewColumns(grid);
+			});
+		}
+
 		[Test]
 		public void ColumnsShouldAutoSizeWhenSettingDataAfterLoaded()
 		{

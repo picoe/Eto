@@ -986,6 +986,18 @@ namespace Eto.Mac.Forms.Controls
 			}
 		}
 
+		// Kept alive here since NSOutlineView doesn't retain its outline column.
+		NSTableColumn placeholderOutlineColumn;
+
+		protected override void RemoveTableColumn(NSTableColumn tableColumn)
+		{
+			// NSOutlineView won't remove its outline column, and ignores null,
+			// so hand it a detached column until UpdateColumns picks the real one.
+			if (Control.OutlineTableColumn == tableColumn)
+				Control.OutlineTableColumn = placeholderOutlineColumn ??= new NSTableColumn();
+			base.RemoveTableColumn(tableColumn);
+		}
+
 		protected override void UpdateColumns()
 		{
 			base.UpdateColumns();
