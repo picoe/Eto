@@ -132,8 +132,14 @@ namespace Eto.WinForms.Forms
 
 		public Padding Padding
 		{
-			get { return Control.DeviceUnitsToLogical(Control.Padding); }
-			set { Control.Padding = Control.LogicalToDeviceUnits(value); }
+			get { return Control.DeviceUnitsToLogical(Control.Padding, IsRightToLeft); }
+			set { Control.Padding = Control.LogicalToDeviceUnits(value, IsRightToLeft); }
+		}
+
+		protected override void OnLayoutDirectionChanged()
+		{
+			base.OnLayoutDirectionChanged();
+			Control.Padding = Control.Padding.SwapSides();
 		}
 
 		void SetScale(Control control, int x, int y)

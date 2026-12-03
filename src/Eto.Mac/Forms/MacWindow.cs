@@ -1032,6 +1032,7 @@ namespace Eto.Mac.Forms
 				NSApplication.SharedApplication.MainMenu = MenuBar;
 				shownMenu = (IntPtr)MenuBar.Handle;
 				RemoveSuperfluousCloseAll();
+				ApplyMainMenuLayoutDirection();
 			}
 			else
 			{
@@ -1052,11 +1053,19 @@ namespace Eto.Mac.Forms
 				{
 					Messaging.void_objc_msgSend_IntPtr(NSApplication.SharedApplication.Handle, MacWindow.selSetMainMenu, oldMenu);
 					RemoveSuperfluousCloseAll();
+					ApplyMainMenuLayoutDirection();
 				}
 				MacExtensions.Release(oldMenu);
 				oldMenu = IntPtr.Zero;
 			}
 			shownMenu = IntPtr.Zero;
+		}
+
+		// the menu bar belongs to the application, and only gets its direction when it changes
+		static void ApplyMainMenuLayoutDirection()
+		{
+			var direction = Application.Instance?.EffectiveLayoutDirection ?? LayoutDirection.LeftToRight;
+			NSApplication.SharedApplication.MainMenu?.SetLayoutDirection(direction == LayoutDirection.RightToLeft);
 		}
 
 		/// <summary>

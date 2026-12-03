@@ -84,6 +84,15 @@ static class DpiExtensions
 #endif
 	}
 
+	// right-to-left controls lay out from the right, so the leading padding goes on the right
+	public static swf.Padding LogicalToDeviceUnits(this swf.Control control, Padding padding, bool rightToLeft)
+	{
+		var device = control.LogicalToDeviceUnits(padding);
+		return rightToLeft ? device.SwapSides() : device;
+	}
+
+	public static Padding DeviceUnitsToLogical(this swf.Control control, swf.Padding padding, bool rightToLeft) => control.DeviceUnitsToLogical(rightToLeft ? padding.SwapSides() : padding);
+
 #if !NET9_0_OR_GREATER
 	public static sd.Size LogicalToDeviceUnits(this swf.Control control, sd.Size size)
 	{
