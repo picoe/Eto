@@ -36,6 +36,26 @@ namespace Eto.Wpf.Forms
 		internal static readonly object KeyMonitor_Key = new object();
 		internal static readonly object AllowFullScreenToggle_Key = new object();
 		internal static readonly object ShowShadow_Key = new object();
+
+		const int WM_DWMCOMPOSITIONCHANGED = 0x031E;
+
+		[DllImport("dwmapi.dll")]
+		static extern int DwmIsCompositionEnabled(out bool enabled);
+
+		/// <summary>
+		/// Add after setting a WindowChrome, as hooks added later run first.
+		/// </summary>
+		internal static readonly swin.HwndSourceHook CompositionChangedHook = CompositionChangedHookProc;
+
+		static IntPtr CompositionChangedHookProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+		{
+			// WindowChrome drops its glass frame when told composition is off, then extends it again on the next
+			// change, which throws if DWM isn't ready yet (e.g. while it restarts after a display driver reset).
+			// Hiding the "off" notification means it never has to re-extend.
+			if (msg == WM_DWMCOMPOSITIONCHANGED && (DwmIsCompositionEnabled(out var enabled) != 0 || !enabled))
+				handled = true;
+			return IntPtr.Zero;
+		}
 	}
 	
 	public class EtoWindowContent : swc.DockPanel
@@ -1259,10 +1279,14 @@ namespace Eto.Wpf.Forms
 					ResizeBorderThickness = Resizable ? new sw.Thickness(4) : new sw.Thickness(0)
 				};
 				sw.Shell.WindowChrome.SetWindowChrome(Control, windowChrome);
+				var source = HwndSource;
+				source?.RemoveHook(WpfWindow.CompositionChangedHook);
+				source?.AddHook(WpfWindow.CompositionChangedHook);
 			}
 			else
 			{
 				Control.ClearValue(sw.Shell.WindowChrome.WindowChromeProperty);
+				HwndSource?.RemoveHook(WpfWindow.CompositionChangedHook);
 			}
 			RestoreWindowStyle(oldStyle);
 		}
