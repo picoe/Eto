@@ -126,8 +126,6 @@ namespace Eto.WinForms.Forms.Controls
 				var bordersAndPadding = Padding.Size;
 				if (proposedSize.Width <= 1)
 					proposedSize.Width = int.MaxValue;
-				else if (IsHandleCreated && Width > 1)
-					proposedSize.Width = Width;
 
 				sd.SizeF size;
 				if (proposedSize.Width == int.MaxValue)
@@ -360,7 +358,7 @@ namespace Eto.WinForms.Forms.Controls
 
 		void SizeChanged()
 		{
-			if (Widget != null && Widget.Loaded)
+			if (Widget != null)
 				SetMinimumSize(true);
 		}
 

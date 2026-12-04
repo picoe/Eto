@@ -25,6 +25,8 @@ namespace Eto.WinForms.Forms.Controls
 			Control.Image = handler?.GetImageWithSize(Control.ClientSize.ToEto());
 		}
 
+		public override Size? GetDefaultSize(Size availableSize) => image?.Size ?? Size.Empty;
+
 		public override Size Size
 		{
 			get { return base.Size; }

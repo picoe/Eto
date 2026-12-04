@@ -32,7 +32,13 @@ namespace Eto.WinForms.Forms.Controls
 
 		protected override Size ContentPadding
 		{
-			get { return Control.GetBorderSize().ToEto() + base.ContentPadding; }
+			get
+			{
+				// the same space swf.GroupBox.DisplayRectangle leaves for the frame and caption
+				var padding = Control.Padding;
+				var frame = new sd.Size(padding.Horizontal, Control.Font.Height + padding.Vertical) + Control.GetBorderSize();
+				return DeviceUnitsToLogical(frame) + base.ContentPadding;
+			}
 		}
 
 		public override swf.Control ContainerContentControl

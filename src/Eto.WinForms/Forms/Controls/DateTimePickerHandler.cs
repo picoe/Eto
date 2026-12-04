@@ -16,7 +16,8 @@ namespace Eto.WinForms.Forms.Controls
 			};
 		}
 
-		public override Size? GetDefaultSize(Size availableSize) => new Size(Math.Max(200, Control.PreferredWidth), 23);
+		// the native height follows the font, so it's only 23 at 100% scaling
+		public override Size? GetDefaultSize(Size availableSize) => new Size(Math.Max(200, Control.PreferredWidth), base.GetDefaultSize(availableSize)?.Height ?? 23);
 
 		public bool ShowBorder
 		{

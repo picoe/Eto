@@ -34,7 +34,18 @@
 				measuredSize = measuredSizeMax = null;
 			}
 
-			swf.TextFormatFlags textFormat = swf.TextFormatFlags.Default;
+			swf.TextFormatFlags textFormat = swf.TextFormatFlags.WordBreak;
+
+			// a LinkLabel always wraps its text, so this only changes how it is measured
+			public WrapMode Wrap
+			{
+				get => textFormat.HasFlag(swf.TextFormatFlags.WordBreak) ? WrapMode.Word : WrapMode.None;
+				set
+				{
+					textFormat = value == WrapMode.None ? swf.TextFormatFlags.SingleLine : swf.TextFormatFlags.WordBreak;
+					ClearSize();
+				}
+			}
 			sd.SizeF? measuredSize;
 			sd.Size proposedSizeCache;
 			sd.SizeF? measuredSizeMax;
@@ -110,9 +121,22 @@
 			set { Control.DisabledLinkColor = value.ToSD(); }
 		}
 
-		// TODO: a native LinkLabel lays its own text out, so there is nothing here to hand this to -
+		// TODO: a native LinkLabel lays its own text out, so this only affects its measured size -
 		// see Eto.Forms.TextTrimming.
-		public WrapMode Wrap { get; set; } = WrapMode.Word;
+		public WrapMode Wrap
+		{
+			get => wrap;
+			set
+			{
+				if (wrap == value)
+					return;
+				wrap = value;
+				if (Control is EtoLink link)
+					link.Wrap = value;
+				InvalidateMeasure();
+			}
+		}
+		WrapMode wrap = WrapMode.Word;
 
 		TextTrimming trimming;
 

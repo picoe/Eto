@@ -38,6 +38,22 @@ namespace Eto.WinForms.Forms
 		bool UseShellDropManager { get; set; }
 	}
 
+	/// <summary>
+	/// Implemented by native controls that report the handler's preferred size, to get the size WinForms would measure.
+	/// </summary>
+	interface INativePreferredSize
+	{
+		sd.Size GetNativePreferredSize(sd.Size proposedSize);
+	}
+
+	/// <summary>
+	/// Implemented by handlers that cache their measured size, which must be cleared when a child changes.
+	/// </summary>
+	interface IMeasureCache
+	{
+		void ClearMeasureCache();
+	}
+
 	public static class WindowsControlExtensions
 	{
 		public static IWindowsControl GetWindowsHandler(this Control control)
@@ -102,6 +118,36 @@ namespace Eto.WinForms.Forms
 
 		public static bool SkipMouseCapture { get; set; }
 		internal static Control DragSourceControl { get; set; }
+
+		static readonly Action<swf.Control, int, int, int, int, swf.BoundsSpecified> setBoundsCore =
+			(Action<swf.Control, int, int, int, int, swf.BoundsSpecified>)Delegate.CreateDelegate(
+				typeof(Action<swf.Control, int, int, int, int, swf.BoundsSpecified>),
+				typeof(swf.Control).GetMethod("SetBoundsCore", BindingFlags.Instance | BindingFlags.NonPublic));
+
+		/// <summary>
+		/// Positions a child from a layout, keeping the size it was given by the user as its preferred size.
+		/// </summary>
+		/// <remarks>
+		/// The public SetBounds ignores the bounds unless they're specified, and specifying them changes the
+		/// native preferred size of controls without an intrinsic size, so do what WinForms layouts do.
+		/// </remarks>
+		/// <summary>
+		/// Clears the cached sizes of the control and its parents, as a change to it can change all of theirs.
+		/// </summary>
+		internal static void ClearMeasureCache(Control control)
+		{
+			while (control != null)
+			{
+				(control.Handler as IMeasureCache)?.ClearMeasureCache();
+				control = control.VisualParent;
+			}
+		}
+
+		internal static void SetLayoutBounds(swf.Control control, sd.Rectangle bounds)
+		{
+			if (control.Bounds != bounds)
+				setBoundsCore(control, bounds.X, bounds.Y, bounds.Width, bounds.Height, swf.BoundsSpecified.None);
+		}
 	}
 
 	public abstract class WindowsControl<TControl, TWidget, TCallback> : WidgetHandler<TControl, TWidget, TCallback>, Control.IHandler, IWindowsControl
@@ -191,7 +237,7 @@ namespace Eto.WinForms.Forms
 		}
 
 		// used in DrawableHandler
-		public class PanelBase<THandler> : swf.Panel
+		public class PanelBase<THandler> : swf.Panel, INativePreferredSize
 			where THandler : WindowsControl<TControl, TWidget, TCallback>
 		{
 			public THandler Handler { get; set; }
@@ -207,14 +253,19 @@ namespace Eto.WinForms.Forms
 
 			public override sd.Size GetPreferredSize(sd.Size proposedSize)
 			{
-				var userSize = Handler.UserPreferredSize;
-				var size = userSize.Width >= 0 && userSize.Height >= 0 ? sd.Size.Empty
-					: base.GetPreferredSize(proposedSize);
-				if (userSize.Width >= 0)
-					size.Width = Math.Max(userSize.Width, MinimumSize.Width);
-				if (userSize.Height >= 0)
-					size.Height = Math.Max(userSize.Height, MinimumSize.Height);
-				return size;
+				if (Handler?.Widget == null)
+					return base.GetPreferredSize(proposedSize);
+				return this.LogicalToDeviceUnits(Handler.GetPreferredSize(this.DeviceUnitsToLogical(proposedSize), false));
+			}
+
+			sd.Size INativePreferredSize.GetNativePreferredSize(sd.Size proposedSize) => base.GetPreferredSize(proposedSize);
+
+			protected override void OnLayout(swf.LayoutEventArgs levent)
+			{
+				// anything but resizing us (e.g. a child changing) can change the size of our parent tables
+				if (Handler?.Widget != null && !(ReferenceEquals(levent.AffectedControl, this) && levent.AffectedProperty == "Bounds"))
+					WindowsControl.ClearMeasureCache(Handler.Widget);
+				base.OnLayout(levent);
 			}
 
 			// Need to override IsInputKey to capture 
@@ -272,7 +323,19 @@ namespace Eto.WinForms.Forms
 
 		public bool YScale { get; set; } = true;
 
-		public virtual Size? GetDefaultSize(Size availableSize) { return null; }// Control.GetPreferredSize(availableSize.ToSD()).ToEto(); }
+		/// <summary>
+		/// Gets the size of the control when the user hasn't set one, measured natively by default.
+		/// </summary>
+		public virtual Size? GetDefaultSize(Size availableSize) => GetNativePreferredSize(availableSize);
+
+		protected Size GetNativePreferredSize(Size availableSize)
+		{
+			int ToDevice(int value) => value <= 0 || value >= int.MaxValue / 4 ? 0 : LogicalToDeviceUnits(value);
+			var proposedSize = new sd.Size(ToDevice(availableSize.Width), ToDevice(availableSize.Height));
+			var control = ContainerControl;
+			var size = control is INativePreferredSize native ? native.GetNativePreferredSize(proposedSize) : control.GetPreferredSize(proposedSize);
+			return DeviceUnitsToLogical(size);
+		}
 
 		protected void ClearCachedDefaultSize()
 		{
@@ -285,6 +348,11 @@ namespace Eto.WinForms.Forms
 			var size = UserPreferredSize;
 			if (size.Width == -1 || size.Height == -1)
 			{
+				// measure the other dimension with the size the user has set, e.g. so a label wraps at its width
+				if (size.Width >= 0)
+					availableSize.Width = size.Width;
+				if (size.Height >= 0)
+					availableSize.Height = size.Height;
 				Size? defSize;
 				if (useCache)
 					defSize = cachedDefaultSize ?? GetDefaultSize(availableSize);
@@ -301,8 +369,6 @@ namespace Eto.WinForms.Forms
 
 		public SizeF GetPreferredSize(SizeF availableSize)
 		{
-			if (!Widget.Loaded)
-				SetMinimumSizeInternal(false);
 			var size = Eto.Drawing.Size.Round(availableSize);
 			if (availableSize.Width >= float.MaxValue)
 			{
@@ -369,49 +435,36 @@ namespace Eto.WinForms.Forms
 			get { return swf.DockStyle.Fill; }
 		}
 
+		/// <summary>
+		/// Call when the preferred size of the control may have changed, so its parent lays it out again.
+		/// </summary>
 		public virtual bool SetMinimumSize(bool updateParent = false, bool useCache = false)
 		{
+			InvalidateMeasure();
+			return Widget.Loaded && SetMinimumSize(Size.Empty);
+		}
+
+		/// <summary>
+		/// Sets a native minimum size, only used by windows since parents otherwise measure their children.
+		/// </summary>
+		protected virtual bool SetMinimumSize(Size size) => false;
+
+		/// <summary>
+		/// Asks the parent to measure and lay out this control again.
+		/// </summary>
+		protected void InvalidateMeasure()
+		{
+			WindowsControl.ClearMeasureCache(Widget);
 			if (!Widget.Loaded)
-				return false;
-			return SetMinimumSizeInternal(updateParent, useCache);
-		}
-
-		bool SetMinimumSizeInternal(bool updateParent, bool useCached = false)
-		{
-			Size size = Size.Empty;
-			if (!XScale || !YScale)
-			{
-				var preferredSize = GetPreferredSize(Size.Empty, useCached);
-				if (!XScale) size.Width = preferredSize.Width;
-				if (!YScale) size.Height = preferredSize.Height;
-			}
-			var ret = SetMinimumSize(size);
-			if (updateParent && Widget.Loaded)
-			{
-				var parent = Widget.VisualParent.GetWindowsHandler();
-				if (parent != null)
-					parent.SetMinimumSize(updateParent);
-			}
-			return ret;
-		}
-
-		protected virtual bool SetMinimumSize(Size size)
-		{
-			var sdsize = LogicalToDeviceUnits(size);
-			if (ContainerControl.MinimumSize != sdsize)
-			{
-				ContainerControl.MinimumSize = sdsize;
-				//System.Diagnostics.Debug.Print(string.Format("Min Size: {0}, Type:{1}", sdsize, Widget));
-				return true;
-			}
-			return false;
+				return;
+			var control = ContainerControl;
+			control.Parent?.PerformLayout(control, "PreferredSize");
 		}
 
 		public virtual void SetScale(bool xscale, bool yscale)
 		{
 			XScale = xscale;
 			YScale = yscale;
-			SetMinimumSize(false, useCache: true);
 		}
 
 		public void SetScale()
@@ -651,7 +704,7 @@ namespace Eto.WinForms.Forms
 		public virtual string Text
 		{
 			get { return Control.Text; }
-			set { Control.Text = value; SetMinimumSize(); }
+			set { Control.Text = value; InvalidateMeasure(); }
 		}
 
 		public virtual Size Size
@@ -667,16 +720,10 @@ namespace Eto.WinForms.Forms
 				if (UserPreferredSize == value)
 					return;
 				UserPreferredSize = value;
-				if (Widget.Loaded)
-					SetScale();
-				var minset = SetMinimumSize();
-				ContainerControl.Size = LogicalToDeviceUnits(value);
-				if (minset && ContainerControl.IsHandleCreated)
-				{
-					var parent = Widget.VisualParent.GetWindowsHandler();
-					if (parent != null)
-						parent.SetMinimumSize();
-				}
+				var size = LogicalToDeviceUnits(value);
+				var current = ContainerControl.Size;
+				ContainerControl.Size = new sd.Size(value.Width >= 0 ? size.Width : current.Width, value.Height >= 0 ? size.Height : current.Height);
+				InvalidateMeasure();
 			}
 		}
 
@@ -843,7 +890,7 @@ namespace Eto.WinForms.Forms
 				{
 					Widget.Properties[WindowsControl.InternalVisibleKey] = value;
 					ContainerControl.Visible = value;
-					SetMinimumSize(updateParent: true);
+					InvalidateMeasure();
 				}
 			}
 		}
@@ -864,7 +911,7 @@ namespace Eto.WinForms.Forms
 
 		public virtual void OnLoad(EventArgs e)
 		{
-			SetMinimumSizeInternal(false);
+			SetMinimumSize(Size.Empty);
 
 			if (Widget.VisualParent?.Loaded != false && !(Widget is Window))
 			{
@@ -891,7 +938,7 @@ namespace Eto.WinForms.Forms
 
 		public virtual void OnLoadComplete(EventArgs e)
 		{
-			SetMinimumSizeInternal(false);
+			SetMinimumSize(Size.Empty);
 			SetToolTip();
 		}
 

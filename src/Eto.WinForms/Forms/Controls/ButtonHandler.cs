@@ -52,7 +52,7 @@ namespace Eto.WinForms.Forms.Controls
 	{
 		protected abstract Size GetDefaultMinimumSize();
 
-		public override Size? GetDefaultSize(Size availableSize) => MinimumSize;
+		public override Size? GetDefaultSize(Size availableSize) => Size.Max(MinimumSize, base.GetDefaultSize(availableSize) ?? Size.Empty);
 
 		protected override void Initialize()
 		{

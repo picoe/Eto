@@ -259,8 +259,7 @@ namespace Eto.WinForms.Forms.Controls
 		protected virtual void UpdateSizes()
 		{
 			Control.ResetSize();
-			if (Widget.Loaded)
-				SetMinimumSize(true);
+			SetMinimumSize(true);
 		}
 
 		public IEnumerable<object> DataStore

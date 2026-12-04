@@ -5,7 +5,6 @@ namespace Eto.WinForms.Forms.Controls
 		readonly swf.Panel content;
 		bool expandWidth = true;
 		bool expandHeight = true;
-		bool finalLayoutPass;
 
 		public class CustomScrollable : swf.Panel
 		{
@@ -30,54 +29,84 @@ namespace Eto.WinForms.Forms.Controls
 				AutoSize = false;
 			}
 
+			ScrollableLayoutEngine layoutEngine;
+
+			public override swf.Layout.LayoutEngine LayoutEngine => layoutEngine ??= new ScrollableLayoutEngine(this, base.LayoutEngine);
+
+			// keep native measuring (e.g. by a parent's layout) in sync with ours
+			public override sd.Size GetPreferredSize(sd.Size proposedSize)
+			{
+				if (Handler?.Widget == null)
+					return base.GetPreferredSize(proposedSize);
+				return this.LogicalToDeviceUnits(Handler.GetPreferredSize(Eto.Drawing.Size.Empty, false));
+			}
+
 			protected override sd.Point ScrollToControl(swf.Control activeControl)
 			{
 				return AutoScrollPosition;
 			}
 
-			Size lastClientSize;
+			sd.Size lastClientSize;
 
 			protected override void OnLayout(swf.LayoutEventArgs levent)
 			{
-				UpdateScrollSize();
+				UpdateContentMinimumSize();
 				base.OnLayout(levent);
 			}
 
-			void UpdateScrollSize()
+			// we don't auto size once created, so tell our parent when the content changes our preferred size
+			class ScrollableLayoutEngine : swf.Layout.LayoutEngine
 			{
-				var clientSize = lastClientSize = this.DeviceUnitsToLogical(ClientSize);
+				readonly CustomScrollable owner;
+				readonly swf.Layout.LayoutEngine baseEngine;
+				sd.Size? lastPreferredSize;
 
-				var contentControl = Handler.Content.GetWindowsHandler();
-				if (contentControl != null)
+				public ScrollableLayoutEngine(CustomScrollable owner, swf.Layout.LayoutEngine baseEngine)
 				{
-					Handler.content.SuspendLayout();
-					Handler.content.MinimumSize = sd.Size.Empty;
-					contentControl.ParentMinimumSize = Eto.Drawing.Size.Empty;
-					var preferred = contentControl.GetPreferredSize(Eto.Drawing.Size.Empty);
-					if (Handler.finalLayoutPass)
-					{
-						if (Handler.ExpandContentWidth && preferred.Height > lastClientSize.Height)
-							clientSize.Width -= swf.SystemInformation.VerticalScrollBarWidth;
-						if (Handler.ExpandContentHeight && preferred.Width > lastClientSize.Width)
-							clientSize.Height -= swf.SystemInformation.HorizontalScrollBarHeight;
-					}
-					var minSize = new Size
-					{
-						Width = Handler.ExpandContentWidth ? Math.Max(0, clientSize.Width) : 0,
-						Height = Handler.ExpandContentHeight ? Math.Max(0, clientSize.Height) : 0
-					};
+					this.owner = owner;
+					this.baseEngine = baseEngine;
+				}
 
-					// set minimum size for the content if we want to extend to the size of the scrollable width/height
-					contentControl.ParentMinimumSize = Eto.Drawing.Size.Max(Eto.Drawing.Size.Empty, minSize - Handler.Padding.Size);
-					Handler.content.ResumeLayout();
+				public override void InitLayout(object child, swf.BoundsSpecified specified) => baseEngine.InitLayout(child, specified);
+
+				public override bool Layout(object container, swf.LayoutEventArgs layoutEventArgs)
+				{
+					if (owner.Handler?.Widget == null || (ReferenceEquals(layoutEventArgs.AffectedControl, owner) && layoutEventArgs.AffectedProperty == "Bounds"))
+						return baseEngine.Layout(container, layoutEventArgs);
+					WindowsControl.ClearMeasureCache(owner.Handler.Widget);
+					var preferredSize = owner.GetPreferredSize(sd.Size.Empty);
+					var changed = lastPreferredSize != null && lastPreferredSize != preferredSize;
+					lastPreferredSize = preferredSize;
+					// let our parent resize us before we lay out, otherwise growing content briefly shows
+					// scrollbars until the parent catches up
+					if (changed && owner.Parent != null)
+					{
+						owner.Parent.PerformLayout(owner, "PreferredSize");
+						changed = false;
+					}
+					return baseEngine.Layout(container, layoutEventArgs) || changed;
 				}
 			}
 
-            protected override void OnClientSizeChanged(EventArgs e)
+			// Expand the content to the viewport via the inner panel's minimum size, never the content's own,
+			// so the viewport size can't feed back into the content's (and so this control's) preferred size.
+			void UpdateContentMinimumSize()
+			{
+				var clientSize = lastClientSize = ClientSize;
+				var content = Handler?.content;
+				if (content == null)
+					return;
+				content.MinimumSize = new sd.Size(
+					Handler.ExpandContentWidth ? Math.Max(0, clientSize.Width - Padding.Horizontal) : 0,
+					Handler.ExpandContentHeight ? Math.Max(0, clientSize.Height - Padding.Vertical) : 0
+				);
+			}
+
+			protected override void OnClientSizeChanged(EventArgs e)
 			{
 				base.OnClientSizeChanged(e);
 				// when scrollbar is shown/hidden, need to perform layout
-				if (this.DeviceUnitsToLogical(ClientSize) != lastClientSize)
+				if (ClientSize != lastClientSize)
 					PerformLayout();
 			}
 		}
@@ -91,9 +120,7 @@ namespace Eto.WinForms.Forms.Controls
 
 		protected override void ResumeControl(bool performLayout = true)
 		{
-			finalLayoutPass = true;
 			base.ResumeControl(true); // always perform layout for Scrollable
-			finalLayoutPass = false;
 		}
 
 		public override swf.Control ContainerContentControl
@@ -108,15 +135,32 @@ namespace Eto.WinForms.Forms.Controls
 
 		public override Size GetPreferredSize(Size availableSize, bool useCache)
 		{
-			var baseSize = UserPreferredSize;
-			var size = base.GetPreferredSize(availableSize, useCache);
-			size -= Padding.Size;
-			// if we have set to a specific size, then try to use that
-			if (baseSize.Width >= 0)
-				size.Width = baseSize.Width;
-			if (baseSize.Height >= 0)
-				size.Height = baseSize.Height;
-			return size;
+			// measure the content rather than the native control, whose size follows the viewport
+			var size = UserPreferredSize;
+			if (size.Width < 0 || size.Height < 0)
+			{
+				var contentSize = Content.GetWindowsHandler()?.GetPreferredSize(Size.Empty) ?? Size.Empty;
+				contentSize += Padding.Size + BorderSize;
+				if (size.Width < 0)
+					size.Width = contentSize.Width;
+				if (size.Height < 0)
+					size.Height = contentSize.Height;
+			}
+			return Size.Max(MinimumSize, size);
+		}
+
+		Size BorderSize
+		{
+			get
+			{
+				var border = Control.BorderStyle switch
+				{
+					swf.BorderStyle.FixedSingle => swf.SystemInformation.BorderSize,
+					swf.BorderStyle.Fixed3D => swf.SystemInformation.Border3DSize,
+					_ => sd.Size.Empty
+				};
+				return DeviceUnitsToLogical(new sd.Size(border.Width * 2, border.Height * 2));
+			}
 		}
 
 		public BorderType Border
@@ -129,25 +173,17 @@ namespace Eto.WinForms.Forms.Controls
             }
 		}
 
-        class EtoContentPanel : swf.Panel
-        {
-            public override sd.Size GetPreferredSize(sd.Size proposedSize)
-            {
-                if (HasChildren)
-                {
-                    return Controls[0].GetPreferredSize(proposedSize);
-                }
-                return base.GetPreferredSize(proposedSize);
-            }
+		class EtoContentPanel : swf.Panel
+		{
+			public ScrollableHandler Handler { get; set; }
 
-            protected override void OnSizeChanged(EventArgs e)
-            {
-                if (HasChildren)
-                {
-                    Controls[0].Size = Size;
-                }
-            }
-        }
+			public override sd.Size GetPreferredSize(sd.Size proposedSize)
+			{
+				var content = Handler?.Widget != null ? Handler.Content.GetWindowsHandler() : null;
+				var size = content != null ? this.LogicalToDeviceUnits(content.GetPreferredSize(Eto.Drawing.Size.Empty)) : base.GetPreferredSize(proposedSize);
+				return new sd.Size(Math.Max(size.Width, MinimumSize.Width), Math.Max(size.Height, MinimumSize.Height));
+			}
+		}
 
 		public ScrollableHandler()
 		{
@@ -168,6 +204,9 @@ namespace Eto.WinForms.Forms.Controls
 
 			content = new EtoContentPanel
 			{
+				Handler = this,
+				// a margin would add to the scroll extent, showing scrollbars when the content fits exactly
+				Margin = swf.Padding.Empty,
 				Size = sd.Size.Empty,
 				AutoSize = true,
 				AutoSizeMode = swf.AutoSizeMode.GrowAndShrink
@@ -184,19 +223,10 @@ namespace Eto.WinForms.Forms.Controls
 			UpdateScrollSizes();
 		}
 
-		protected override bool SetMinimumSize(Size size)
-		{
-			var result = base.SetMinimumSize(size);
-			// HACK: schedule re-jig at next run loop when min size changes so it updates
-			// if scrollbars are shown/hidden during this cycle.
-			if (result && Widget.Loaded)
-				Application.Instance.AsyncInvoke(UpdateScrollSizes);
-			return result;
-		}
-
 		protected override void SetContent(Control control, swf.Control contentControl)
 		{
 			content.Controls.Clear();
+			contentControl.Dock = swf.DockStyle.Fill;
 			content.Controls.Add(contentControl);
 		}
 

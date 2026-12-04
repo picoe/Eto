@@ -33,31 +33,21 @@ namespace Eto.WinForms.Forms
 
 		public override Size GetPreferredSize(Size availableSize, bool useCache)
 		{
-            var userSize = UserPreferredSize;
-			var desiredSize = base.GetPreferredSize(availableSize, useCache);
-
 			var handler = content.GetWindowsHandler();
-			if (handler != null && (userSize.Width == -1 || userSize.Height == -1))
+			if (handler == null)
+				return base.GetPreferredSize(availableSize, useCache);
+
+			var size = UserPreferredSize;
+			if (size.Width < 0 || size.Height < 0)
 			{
 				var contentPadding = ContentPadding;
-				var desiredContentSize = handler.GetPreferredSize(Size.Max(Size.Empty, availableSize - contentPadding)) + contentPadding;
-                if (userSize.Width == -1)
-				{
-					if (desiredSize.Width > 0)
-						desiredSize.Width = Math.Max(desiredSize.Width, desiredContentSize.Width);
-					else
-						desiredSize.Width = desiredContentSize.Width;
-				}
-
-                if (userSize.Height == -1)
-                {
-                    if (desiredSize.Height > 0)
-						desiredSize.Height = Math.Max(desiredSize.Height, desiredContentSize.Height);
-					else
-						desiredSize.Height = desiredContentSize.Height;
-				}
+				var contentSize = handler.GetPreferredSize(Size.Max(Size.Empty, availableSize - contentPadding)) + contentPadding;
+				if (size.Width < 0)
+					size.Width = contentSize.Width;
+				if (size.Height < 0)
+					size.Height = contentSize.Height;
 			}
-			return desiredSize;
+			return Size.Max(MinimumSize, size);
 		}
 
 		public override void SetScale(bool xscale, bool yscale)
@@ -83,6 +73,8 @@ namespace Eto.WinForms.Forms
 			get { return content; }
 			set
 			{
+				// Container.SetParent suspends us once while assigning, so any more is the caller's
+				var suspendedByCaller = SuspendCount > 1;
 				if (Widget.Loaded)
 					SuspendLayout();
 
@@ -98,12 +90,21 @@ namespace Eto.WinForms.Forms
 				{
 					SetContentScale(XScale, YScale);
 					var childHandler = content.GetWindowsHandler();
+					// size it before it's laid out and gets its windows, so they're never shown unarranged
+					// (docking first, as that resets its bounds), unless layout is suspended by the caller
+					if (Widget.Loaded && !suspendedByCaller)
+					{
+						var contentControl = childHandler.ContainerControl;
+						contentControl.Dock = swf.DockStyle.Fill;
+						WindowsControl.SetLayoutBounds(contentControl, ContainerContentControl.DisplayRectangle);
+					}
 					childHandler.BeforeAddControl(Widget.Loaded);
 					SetContent(value, childHandler.ContainerControl);
 				}
 
 				if (Widget.Loaded)
 					ResumeLayout();
+				InvalidateMeasure();
 			}
 		}
 
