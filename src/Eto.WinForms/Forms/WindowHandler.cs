@@ -122,6 +122,19 @@ namespace Eto.WinForms.Forms
 			}
 		}
 
+		public override Size GetPreferredSize(Size availableSize, bool useCache)
+		{
+			// the native size includes the window decorations, menu and toolbar
+			var size = base.GetPreferredSize(availableSize, useCache);
+			var nativeSize = GetNativePreferredSize(availableSize);
+			var userSize = UserPreferredSize;
+			if (userSize.Width < 0)
+				size.Width = Math.Max(size.Width, nativeSize.Width);
+			if (userSize.Height < 0)
+				size.Height = Math.Max(size.Height, nativeSize.Height);
+			return size;
+		}
+
 		protected override bool SetMinimumSize(Size size)
 		{
 			var sdsize = LogicalToDeviceUnits(Size.Max(size, MinimumSize));

@@ -84,27 +84,6 @@ namespace Eto.WinForms.Forms
 
 		public bool RecurseToChildren { get { return true; } }
 
-		public override Size? GetDefaultSize(Size availableSize)
-		{
-			var availableSizeSd = LogicalToDeviceUnits(availableSize);
-			var container = ContainerControl;
-			var min = container.MinimumSize;
-			if (min != sd.Size.Empty)
-			{
-				var parent = container.Parent;
-				if (parent != null)
-					parent.SuspendLayout();
-				container.MinimumSize = sd.Size.Empty;
-				var size = DeviceUnitsToLogical(container.GetPreferredSize(availableSizeSd));
-				container.MinimumSize = min;
-				if (parent != null)
-					parent.ResumeLayout(false);
-				return size;
-			}
-			else
-				return DeviceUnitsToLogical(ContainerControl.GetPreferredSize(availableSizeSd));
-		}
-
 		static readonly object enableRedrawDuringSuspendKey = new object();
 		public bool EnableRedrawDuringSuspend
 		{
@@ -134,8 +113,14 @@ namespace Eto.WinForms.Forms
 
 		static readonly object restoreRedrawKey = new object();
 
+		/// <summary>
+		/// Gets how many times layout is currently suspended, including by <see cref="Container"/> while adding a child.
+		/// </summary>
+		protected int SuspendCount { get; private set; }
+
 		public override void SuspendLayout()
 		{
+			SuspendCount++;
 			base.SuspendLayout();
 			if (!EnableRedrawDuringSuspend && Control.IsHandleCreated && EtoEnvironment.Platform.IsWindows)
 			{
@@ -145,6 +130,7 @@ namespace Eto.WinForms.Forms
 
 		public override void ResumeLayout()
 		{
+			SuspendCount--;
 			base.ResumeLayout();
 			if (Widget.Properties.Get<bool?>(restoreRedrawKey) ?? false)
 			{

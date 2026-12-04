@@ -18,11 +18,6 @@ namespace Eto.WinForms.Forms
 			// do not call base class - pixel layout never scales the content
 		}
 
-		public override Size GetPreferredSize(Size availableSize, bool useCache)
-		{
-			return Size.Max(base.GetPreferredSize(availableSize, useCache), DeviceUnitsToLogical(Control.PreferredSize));
-		}
-
 		public void Add(Control child, int x, int y)
 		{
 			var childHandler = child.GetWindowsHandler();
