@@ -24,10 +24,25 @@ namespace Eto.GtkSharp.Drawing
 			disposeControl = dispose;
 		}
 #else
-		public GraphicsHandler (Gtk.Widget widget, Gdk.Window drawable)
+		Gdk.Window drawingWindow;
+		Gdk.DrawingContext drawingContext;
+
+		/// <summary>
+		/// Draws to the specified window outside of its draw signal, until disposed.
+		/// </summary>
+		/// <param name="widget">Widget that owns the window</param>
+		/// <param name="window">Window to draw to</param>
+		/// <param name="rect">Area of the window to redraw, or null for the entire window</param>
+		public GraphicsHandler(Gtk.Widget widget, Gdk.Window window, Rectangle? rect = null)
 		{
 			this.widget = widget;
-			this.Control = Gdk.CairoHelper.Create (drawable);
+			var area = rect ?? new Rectangle(0, 0, window.Width, window.Height);
+			using (var region = new Cairo.Region(new Cairo.RectangleInt { X = area.X, Y = area.Y, Width = area.Width, Height = area.Height }))
+				drawingContext = window.BeginDrawFrame(region);
+			drawingWindow = window;
+			// the context is owned by the drawing context
+			disposeControl = false;
+			Control = drawingContext.CairoContext;
 		}
 
 		public GraphicsHandler(Gtk.Widget widget, Cairo.Context context)
@@ -437,6 +452,15 @@ namespace Eto.GtkSharp.Drawing
 				((IDisposable)surface).Dispose();
 				surface = null;
 			}
+#if GTK3
+			// only end the frame on the UI thread, never from the finalizer
+			if (disposing && drawingContext != null)
+			{
+				drawingWindow.EndDrawFrame(drawingContext);
+				drawingContext = null;
+				drawingWindow = null;
+			}
+#endif
 
 			base.Dispose(disposing);
 		}

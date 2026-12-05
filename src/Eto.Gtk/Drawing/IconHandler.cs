@@ -1,11 +1,15 @@
 namespace Eto.GtkSharp.Drawing
 {
 
-	public class IconHandler : ImageHandler<Gtk.IconSet, Icon>, Icon.IHandler, IGtkPixbuf
+	public class IconHandler : ImageHandler<Gdk.Pixbuf, Icon>, Icon.IHandler, IGtkPixbuf
 	{
 		readonly Dictionary<Size, Gdk.Pixbuf> sizes = new Dictionary<Size, Gdk.Pixbuf>();
 
-		public Gdk.Pixbuf Pixbuf { get; set; }
+		public Gdk.Pixbuf Pixbuf
+		{
+			get => Control;
+			set => Control = value;
+		}
 
 		#region IIcon Members
 
@@ -37,7 +41,6 @@ namespace Eto.GtkSharp.Drawing
 				var frameList = ToFrames(pixbufs);
 				frames = new Lazy<List<IconFrame>>(() => frameList);
 			}
-			Control = new Gtk.IconSet(Pixbuf);
 		}
 
 		public void Create(string fileName)
@@ -154,7 +157,7 @@ namespace Eto.GtkSharp.Drawing
 		public override void SetImage(Gtk.Image imageView, Gtk.IconSize? iconSize)
 		{
 			if (iconSize != null)
-				imageView.SetFromIconSet(Control, iconSize.Value);
+				SetImage(imageView, iconSize.Value, (size, scale) => Widget.GetFrame(scale, size)?.Bitmap.ToGdk() ?? Pixbuf);
 			else
 				imageView.Pixbuf = Pixbuf;
 		}
@@ -192,11 +195,6 @@ namespace Eto.GtkSharp.Drawing
 				foreach (var scaled in sizes.Values)
 					scaled.Dispose();
 				sizes.Clear();
-				if (Pixbuf != null)
-				{
-					Pixbuf.Dispose();
-					Pixbuf = null;
-				}
 			}
 		}
 
@@ -221,12 +219,6 @@ namespace Eto.GtkSharp.Drawing
 		{
 			var frameList = new List<IconFrame>(frames);
 			this.frames = new Lazy<List<IconFrame>>(() => frameList);
-			Control = new Gtk.IconSet();
-			foreach (var frame in frameList)
-			{
-				using (var source = new Gtk.IconSource { Pixbuf = frame.Bitmap.ToGdk() })
-					Control.AddSource(source);
-			}
 			var primary = frameList.FirstOrDefault(r => r.Scale == 1)?.Bitmap.ToGdk();
 			if (primary != null)
 			{

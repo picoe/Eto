@@ -120,7 +120,7 @@ namespace Eto.GtkSharp.Forms.Controls
 
 		public void Update(Rectangle rect)
 		{
-			using (var graphics = new Graphics(new GraphicsHandler(Control, Control.GetWindow())))
+			using (var graphics = new Graphics(new GraphicsHandler(Control, Control.GetWindow(), rect)))
 			{
 				Callback.OnPaint(Widget, new PaintEventArgs(graphics, rect));
 			}

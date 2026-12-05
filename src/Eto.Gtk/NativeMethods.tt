@@ -77,6 +77,7 @@ var glibmethods = new[]
 	"uint g_quark_from_string(string str)",
 	"IntPtr g_error_new_literal(uint domain, int code, string message)",
 	"void g_error_free(IntPtr error)",
+	"IntPtr g_dgettext(string domain, string msgid)",
 };
 
 var giolibmethods = new[]

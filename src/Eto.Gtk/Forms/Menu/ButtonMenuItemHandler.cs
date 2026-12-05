@@ -20,7 +20,11 @@ namespace Eto.GtkSharp.Forms.Menu
 
 		public ButtonMenuItemHandler()
 		{
+			// GtkImageMenuItem is deprecated, but a GtkMenuItem with its own box can't line up its label with
+			// the items without an image, and wouldn't respect the user's gtk-menu-images setting.
+#pragma warning disable 612
 			Control = new Gtk.ImageMenuItem();
+#pragma warning restore 612
 			label = new Gtk.AccelLabel(string.Empty);
 			label.Xalign = 0;
 			label.UseUnderline = true;
@@ -106,7 +110,9 @@ namespace Eto.GtkSharp.Forms.Menu
 			set
 			{
 				image = value;
+#pragma warning disable 612
 				Control.Image = image.ToGtk(Gtk.IconSize.Menu);
+#pragma warning restore 612
 			}
 		}
 

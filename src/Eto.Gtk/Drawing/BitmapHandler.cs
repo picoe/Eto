@@ -240,7 +240,7 @@ namespace Eto.GtkSharp.Drawing
 		{
 			EnsureData();
 			if (iconSize != null)
-				imageView.SetFromIconSet(new Gtk.IconSet(Control), iconSize.Value);
+				SetImage(imageView, iconSize.Value, (size, scale) => Control);
 			else
 				imageView.Pixbuf = Control;
 		}

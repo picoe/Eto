@@ -13,6 +13,26 @@ namespace Eto.GtkSharp
 	{
 		public static bool UseHeaderBar;
 
+		/// <summary>
+		/// Gets a label translated with GTK's own translations, e.g. "_Cancel", so it matches the buttons GTK creates.
+		/// </summary>
+		public static string GetGtkLabel(string label)
+		{
+			try
+			{
+				var ptr = NativeMethods.g_dgettext("gtk30", label);
+				if (ptr != IntPtr.Zero)
+					return GLib.Marshaller.Utf8PtrToString(ptr) ?? label;
+			}
+			catch (DllNotFoundException)
+			{
+			}
+			catch (EntryPointNotFoundException)
+			{
+			}
+			return label;
+		}
+
 		/// <summary>The LinuxAppId the app was built with, which names its .desktop file and installed icon.</summary>
 		public static string AppId;
 
@@ -34,8 +54,7 @@ namespace Eto.GtkSharp
 		public static void Init()
 		{
 			var args = new string[0];
-			if (Gtk.Application.InitCheck(string.Empty, ref args))
-				Gdk.Threads.Enter();
+			Gtk.Application.InitCheck(string.Empty, ref args);
 
 			// Wayland and X11 match windows to the installed .desktop file by these.
 			// Set after init, which replaces the program name with the process name.

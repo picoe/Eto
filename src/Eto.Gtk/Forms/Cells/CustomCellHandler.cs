@@ -9,14 +9,14 @@ using IGtkCellEditableImplementor = Gtk.ICellEditableImplementor;
 
 namespace Eto.GtkSharp.Forms.Cells
 {
-	class EtoCellEditable : Gtk.Alignment, IGtkCellEditable, IGtkCellEditableImplementor
+	class EtoCellEditable : Gtk.Box, IGtkCellEditable, IGtkCellEditableImplementor
 	{
 		static GLib.GType gtype = GLib.GType.Invalid;
 
 		public Control Content { get; set; }
 
-		public EtoCellEditable()// : base(GType)
-			: base(0, 0, 1, 1)
+		public EtoCellEditable()
+			: base(Gtk.Orientation.Horizontal, 0)
 		{
 		}
 
@@ -120,7 +120,7 @@ namespace Eto.GtkSharp.Forms.Cells
 
 				var ed = new EtoCellEditable();
 				ed.Content = Handler.Callback.OnCreateCell(Handler.Widget, args);
-				ed.Child = ed.Content.ToNative(true);
+				ed.PackStart(ed.Content.ToNative(true), true, true, 0);
 				ed.ShowAll();
 
 				ed.SetSizeRequest(cellArea.Width, cellArea.Height);
