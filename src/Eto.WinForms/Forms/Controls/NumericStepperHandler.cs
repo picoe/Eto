@@ -8,6 +8,25 @@ namespace Eto.WinForms.Forms.Controls
 
 #if NET11_0_OR_GREATER
 			ModernFieldState modernState;
+			bool modernButtons;
+
+			protected override void SetBoundsCore(int x, int y, int width, int height, swf.BoundsSpecified specified)
+			{
+				// the modern renderer sizes up-downs by its own rule, so take the height a text box would have instead
+				if (EffectiveVisualStylesMode >= swf.VisualStylesMode.Net11)
+					height = ModernFieldFrame.GetTextBoxHeight(this, BorderStyle);
+				base.SetBoundsCore(x, y, width, height, specified);
+			}
+
+			protected override void OnHandleCreated(EventArgs e)
+			{
+				base.OnHandleCreated(e);
+				if (!modernButtons && EffectiveVisualStylesMode >= swf.VisualStylesMode.Net11)
+				{
+					modernButtons = true;
+					ModernSpinButtons.Attach(this);
+				}
+			}
 
 			protected override void OnPaint(swf.PaintEventArgs e)
 			{
@@ -136,7 +155,13 @@ namespace Eto.WinForms.Forms.Controls
 					size.Width = basePreferredSize.Width;
 
 				if (size.Height < 0)
+				{
 					size.Height = basePreferredSize.Height;
+#if NET11_0_OR_GREATER
+					if (EffectiveVisualStylesMode >= swf.VisualStylesMode.Net11)
+						size.Height = ModernFieldFrame.GetTextBoxHeight(this, BorderStyle);
+#endif
+				}
 				return size.ToSD();
 			}
 		}

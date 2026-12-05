@@ -266,8 +266,7 @@ namespace Eto.WinForms.CustomControls
 						var offset = 2;
 						if (ShowCheckBox)
 						{
-							var checkSize = swf.CheckBoxRenderer.GetGlyphSize(g, swf.VisualStyles.CheckBoxState.UncheckedNormal);
-							var checkOffset = (ClientSize.Height - checkSize.Height) / 2;
+							GetCheckBoxLayout(g, out var checkSize, out var checkOffset);
 							offset += checkOffset + checkSize.Width + 1;
 						}
 
@@ -353,10 +352,14 @@ namespace Eto.WinForms.CustomControls
 			// check box
 			if (ShowCheckBox)
 			{
-				var checkState = GetCheckBoxState();
-				var checkSize = swf.CheckBoxRenderer.GetGlyphSize(g, checkState);
-				var checkOffset = (ClientSize.Height - checkSize.Height) / 2;
-				swf.CheckBoxRenderer.DrawCheckBox(g, new sd.Point(checkOffset, (ClientRectangle.Height - checkSize.Height) / 2), checkState);
+				GetCheckBoxLayout(g, out var checkSize, out var checkOffset);
+				var checkLocation = new sd.Point(checkOffset, (ClientRectangle.Height - checkSize.Height) / 2);
+#if NET11_0_OR_GREATER
+				if (UsesModernRenderer)
+					Eto.WinForms.Forms.Controls.ModernFieldFrame.PaintCheckBox(g, this, new sd.Rectangle(checkLocation, checkSize), Checked);
+				else
+#endif
+					swf.CheckBoxRenderer.DrawCheckBox(g, checkLocation, GetCheckBoxState());
 
 				// adjust text location
 				textRect.X += checkSize.Width + checkOffset + 1;
@@ -396,30 +399,10 @@ namespace Eto.WinForms.CustomControls
 #if NET11_0_OR_GREATER
 				if (modern &&(calendarOpen || buttonRect.Contains(PointToClient(MousePosition))))
 				{
-					// a soft tint inside the frame, like the search box's clear button
+					// a soft tint inside the frame, like the steppers' buttons
 					var inset = LogicalToDeviceUnits(3);
 					var tintRect = new sd.Rectangle(buttonRect.X, buttonRect.Y + inset, buttonRect.Width - inset, buttonRect.Height - inset * 2);
-					var back = BackColor;
-					var fore = ForeColor;
-					var amount = calendarOpen ? 0.2f : 0.1f;
-					var tint = sd.Color.FromArgb(
-						(int)(back.R + (fore.R - back.R) * amount),
-						(int)(back.G + (fore.G - back.G) * amount),
-						(int)(back.B + (fore.B - back.B) * amount));
-					var oldSmoothing = g.SmoothingMode;
-					g.SmoothingMode = sd2.SmoothingMode.AntiAlias;
-					using (var path = new sd2.GraphicsPath())
-					using (var brush = new sd.SolidBrush(tint))
-					{
-						var corner = LogicalToDeviceUnits(6);
-						path.AddArc(tintRect.X, tintRect.Y, corner, corner, 180, 90);
-						path.AddArc(tintRect.Right - corner, tintRect.Y, corner, corner, 270, 90);
-						path.AddArc(tintRect.Right - corner, tintRect.Bottom - corner, corner, corner, 0, 90);
-						path.AddArc(tintRect.X, tintRect.Bottom - corner, corner, corner, 90, 90);
-						path.CloseFigure();
-						g.FillPath(brush, path);
-					}
-					g.SmoothingMode = oldSmoothing;
+					Eto.WinForms.Forms.Controls.ModernFieldFrame.PaintButtonTint(g, this, tintRect, calendarOpen);
 				}
 				else
 #endif
@@ -531,6 +514,51 @@ namespace Eto.WinForms.CustomControls
 			LogicalToDeviceUnits(value);
 #else
 			(int)Math.Round(value * Win32.SystemDpi);
+#endif
+
+		// size and left inset of the check box, as OnPaint lays it out
+		void GetCheckBoxLayout(sd.Graphics g, out sd.Size size, out int offset)
+		{
+#if NET11_0_OR_GREATER
+			if (UsesModernRenderer)
+			{
+				// a fixed inset like a text box's, rather than centring it, so it stays near the edge in tall fields
+				var side = ScaleToDevice(Eto.WinForms.Forms.Controls.ModernFieldFrame.CheckBoxSize);
+				size = new sd.Size(side, side);
+				offset = ScaleToDevice(5);
+				return;
+			}
+#endif
+			size = swf.CheckBoxRenderer.GetGlyphSize(g, swf.VisualStyles.CheckBoxState.UncheckedNormal);
+			offset = (ClientSize.Height - size.Height) / 2;
+		}
+
+#if NET11_0_OR_GREATER
+		bool UsesModernRenderer => EffectiveVisualStylesMode >= swf.VisualStylesMode.Net11;
+
+		static readonly FieldInfo PrefHeightCacheField = typeof(swf.DateTimePicker).GetField("_prefHeightCache", BindingFlags.Instance | BindingFlags.NonPublic);
+
+		int ModernHeight => Eto.WinForms.Forms.Controls.ModernFieldFrame.GetTextBoxHeight(this, ShowBorder ? swf.BorderStyle.Fixed3D : swf.BorderStyle.None);
+
+		protected override void SetBoundsCore(int x, int y, int width, int height, swf.BoundsSpecified specified)
+		{
+			// match the height the modern renderer gives a text box, rather than the native picker's
+			if (UsesModernRenderer)
+			{
+				height = ModernHeight;
+				// WinForms snaps the height back to its cached preferred height, so give it ours
+				PrefHeightCacheField?.SetValue(this, (short)height);
+			}
+			base.SetBoundsCore(x, y, width, height, specified);
+		}
+
+		public override sd.Size GetPreferredSize(sd.Size proposedSize)
+		{
+			var size = base.GetPreferredSize(proposedSize);
+			if (UsesModernRenderer)
+				size.Height = ModernHeight;
+			return size;
+		}
 #endif
 
 		// matches the frame the modern .NET 11 renderer gives text boxes

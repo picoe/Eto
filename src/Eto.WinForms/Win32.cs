@@ -19,6 +19,21 @@ namespace Eto
 		}
 
 		[StructLayout(LayoutKind.Sequential)]
+		public struct COMBOBOXINFO
+		{
+			public int cbSize;
+			public RECT rcItem;
+			public RECT rcButton;
+			public int stateButton;
+			public IntPtr hwndCombo;
+			public IntPtr hwndItem;
+			public IntPtr hwndList;
+		}
+
+		[DllImport("user32.dll")]
+		public static extern bool GetComboBoxInfo(IntPtr hwndCombo, ref COMBOBOXINFO pcbi);
+
+		[StructLayout(LayoutKind.Sequential)]
 		public struct POINT
 		{
 			public int x;
@@ -185,6 +200,7 @@ namespace Eto
 			CLIPBOARDUPDATE = 0x031D,
 
 			BCM_SETIMAGELIST = 0x1602,
+			PAINT = 0x0F,
 			ERASEBKGND = 0x14,
 
 			TV_FIRST = 0x1100,

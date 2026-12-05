@@ -22,7 +22,12 @@ namespace Eto.WinForms.Forms.Controls
 		public bool ShowBorder
 		{
 			get { return Control.ShowBorder; }
-			set { Control.ShowBorder = value; }
+			set
+			{
+				Control.ShowBorder = value;
+				// the modern renderer's height depends on the border
+				InvalidateMeasure();
+			}
 		}
 
 		DateTimePickerMode mode;
