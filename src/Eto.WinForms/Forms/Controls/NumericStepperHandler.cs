@@ -125,6 +125,9 @@ namespace Eto.WinForms.Forms.Controls
 			}
 		}
 
+		// the native width fits the largest decimal, which is far too wide
+		public override Size? GetDefaultSize(Size availableSize) => new Size(100, base.GetDefaultSize(availableSize)?.Height ?? 23);
+
 		public NumericStepperHandler()
 		{
 			Control = new EtoNumericUpDown

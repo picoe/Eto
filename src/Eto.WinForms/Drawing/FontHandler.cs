@@ -125,6 +125,8 @@ namespace Eto.WinForms.Drawing
 				{
 					stringFormat.SetMeasurableCharacterRanges(ranges);
 					var regions = measureGraphics.MeasureCharacterRanges(text, Control, sd.RectangleF.Empty, stringFormat);
+					if (regions.Length == 0)
+						return SizeF.Empty;
 					var rect = regions[0].GetBounds(measureGraphics);
 					return rect.Size.ToEto();
 				}
