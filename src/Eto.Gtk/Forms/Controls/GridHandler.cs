@@ -486,8 +486,14 @@ namespace Eto.GtkSharp.Forms.Controls
 
 			public override void RemoveItem(int index)
 			{
-				var colhandler = (GridColumnHandler)Handler.Widget.Columns[index].Handler;
-				Handler.Control.RemoveColumn(colhandler.Control);
+				// the column has already been removed from the collection, so remove whichever tree view
+				// column no longer belongs to it, as the index of the tree view columns is the display order.
+				var columns = new HashSet<Gtk.TreeViewColumn>(Handler.Widget.Columns.Select(r => ((GridColumnHandler)r.Handler).Control));
+				foreach (var col in Handler.Control.Columns)
+				{
+					if (!ReferenceEquals(col, Handler.spacingColumn) && !columns.Contains(col))
+						Handler.Control.RemoveColumn(col);
+				}
 				Handler.UpdateColumns();
 			}
 
