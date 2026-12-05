@@ -90,9 +90,14 @@ internal static class Program
 		List<string> testArgs = new();
 		// check any of the args for platform override
 		Platform? platform = null;
+		string? themeName = null;
 		foreach (var arg in args)
 		{
-			if (arg.StartsWith("--platform=", StringComparison.OrdinalIgnoreCase))
+			if (arg.StartsWith("--theme=", StringComparison.OrdinalIgnoreCase))
+			{
+				themeName = arg.Substring("--theme=".Length);
+			}
+			else if (arg.StartsWith("--platform=", StringComparison.OrdinalIgnoreCase))
 			{
 				Console.WriteLine($"Overriding platform with '{arg}'");
 				var platformName = arg.Substring("--platform=".Length);
@@ -136,6 +141,14 @@ internal static class Program
 		RegisterTestInput(platform);
 
 		using var app = new Application(platform);
+
+		if (!string.IsNullOrEmpty(themeName))
+		{
+			var themes = Themes.AllThemes.ToList();
+			app.Theme = themes.FirstOrDefault(t => string.Equals(t.Name, themeName, StringComparison.OrdinalIgnoreCase))
+				?? throw new ArgumentException($"Unknown theme '{themeName}', expected one of: {string.Join(", ", themes.Select(t => t.Name))}");
+			Console.WriteLine($"Using theme '{app.Theme.Name}'");
+		}
 
 #if !WINDOWS && !NETFRAMEWORK
 		// Focusing a control needs the app to be active, and macOS hands activation over only when no

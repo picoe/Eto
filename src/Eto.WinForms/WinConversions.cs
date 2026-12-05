@@ -789,12 +789,35 @@ namespace Eto.WinForms
 			}
 		}
 
+		internal static bool IsDarkMode =>
+#if NET9_0_OR_GREATER
+			swf.Application.IsDarkModeEnabled;
+#else
+			false;
+#endif
+
+		/// <summary>
+		/// Gets a value indicating new controls use the modern renderer introduced in .NET 11.
+		/// </summary>
+		public static bool IsModernRenderer =>
+#if NET11_0_OR_GREATER
+			swf.Application.DefaultVisualStylesMode >= swf.VisualStylesMode.Net11;
+#else
+			false;
+#endif
+
+		// dark mode draws Fixed3D as an unthemed white bevel, while FixedSingle gets a subtle line like other controls
+		internal static swf.BorderStyle BezelBorderStyle => IsDarkMode ? swf.BorderStyle.FixedSingle : swf.BorderStyle.Fixed3D;
+
+		// the modern renderer draws Fixed3D text boxes with its own themed border in both light and dark
+		internal static swf.BorderStyle TextBoxBorderStyle => IsModernRenderer ? swf.BorderStyle.Fixed3D : BezelBorderStyle;
+
 		public static swf.BorderStyle ToSWF(this BorderType border)
 		{
 			switch (border)
 			{
 				case BorderType.Bezel:
-					return swf.BorderStyle.Fixed3D;
+					return BezelBorderStyle;
 				case BorderType.Line:
 					return swf.BorderStyle.FixedSingle;
 				case BorderType.None:

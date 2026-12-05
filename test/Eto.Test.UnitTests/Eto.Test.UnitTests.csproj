@@ -6,6 +6,8 @@
          in Eto.slnx), so only target them there. -->
     <TargetFrameworks>net10.0</TargetFrameworks>
     <TargetFrameworks Condition="$(OSPlatform) == 'Windows'">net48;net10.0;net10.0-windows</TargetFrameworks>
+    <!-- net11.0-windows exercises WinForms' .NET 11 theming, when the SDK can build it -->
+    <TargetFrameworks Condition="$(OSPlatform) == 'Windows' and $([MSBuild]::VersionGreaterThanOrEquals($(NETCoreSdkVersion), '11.0'))">$(TargetFrameworks);net11.0-windows</TargetFrameworks>
     <TargetFrameworks Condition="$(OSPlatform) == 'Mac'">net10.0;net10.0-macos</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -43,7 +45,7 @@
        test/Eto.Test.Wpf/UnitTests). Reference them so they are discovered here too rather than only
        in those apps' own GUI test runners. The references are needed regardless of discovery:
        EtoTestSetup.Initialize probes the platform app's output directory to locate the platform. -->
-  <ItemGroup Condition="$(TargetFramework) == 'net10.0-windows' or $(TargetFramework) == 'net48'">
+  <ItemGroup Condition="$(TargetFramework.EndsWith('-windows')) or $(TargetFramework) == 'net48'">
     <ProjectReference Include="..\..\src\Eto.Wpf\Eto.Wpf.csproj" PrivateAssets="all" />
     <ProjectReference Include="..\Eto.Test.Wpf\Eto.Test.Wpf.csproj" PrivateAssets="all" />
     <ProjectReference Include="..\..\src\Eto.WinForms\Eto.WinForms.csproj" PrivateAssets="all" />

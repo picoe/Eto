@@ -27,7 +27,10 @@ namespace Eto.Test.UnitTests.Forms.Controls
 			public void PerformStep(StepperDirection direction) => OnStep(new StepperEventArgs(direction));
 		}
 
-		static T V(object value) => (T)Convert.ChangeType(value, typeof(T), CultureInfo.InvariantCulture);
+		// .NET 11 converts a double to its exact binary value as a decimal, so take a literal like 1.26 by its digits instead
+		static T V(object value) => typeof(T) == typeof(decimal) && value is double d
+			? (T)(object)decimal.Parse(d.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture)
+			: (T)Convert.ChangeType(value, typeof(T), CultureInfo.InvariantCulture);
 
 		static bool IsFloatingPoint => typeof(T) == typeof(float) || typeof(T) == typeof(double) || typeof(T) == typeof(decimal);
 

@@ -7,6 +7,7 @@ namespace Eto.WinForms.Forms.Controls
 		public EtoTextBox()
 		{
 			MaxLength = 0;
+			BorderStyle = WinConversions.TextBoxBorderStyle;
 		}
 
 		public event EventHandler<CancelEventArgs> Copying;
@@ -73,7 +74,7 @@ namespace Eto.WinForms.Forms.Controls
 			get { return SwfTextBox.BorderStyle != swf.BorderStyle.None; }
 			set
 			{
-				SwfTextBox.BorderStyle = value ? swf.BorderStyle.Fixed3D : swf.BorderStyle.None;
+				SwfTextBox.BorderStyle = value ? WinConversions.TextBoxBorderStyle : swf.BorderStyle.None;
 				SetPlaceholderText(); // setting border clears this out for some reason
 			}
 		}
@@ -262,7 +263,23 @@ namespace Eto.WinForms.Forms.Controls
 			}
 		}
 
-		public int GetCharacterIndex(PointF location) => SwfTextBox.GetCharIndexFromPosition(new sd.Point((int)location.X, (int)location.Y));
+		public int GetCharacterIndex(PointF location)
+		{
+			// the edit control measures from its client area, which is inset by the border
+			var offset = ClientOffset;
+			return SwfTextBox.GetCharIndexFromPosition(new sd.Point((int)location.X - offset.Width, (int)location.Y - offset.Height));
+		}
+
+		// where the edit control's client area starts relative to the outer control, e.g. a stepper around it
+		sd.Size ClientOffset
+		{
+			get
+			{
+				var controlOrigin = Control.Parent != null ? Control.Parent.PointToScreen(Control.Location) : Control.PointToScreen(sd.Point.Empty);
+				var clientOrigin = SwfTextBox.PointToScreen(sd.Point.Empty);
+				return new sd.Size(clientOrigin.X - controlOrigin.X, clientOrigin.Y - controlOrigin.Y);
+			}
+		}
 
 		public PaddingF TextInset
 		{
@@ -281,11 +298,9 @@ namespace Eto.WinForms.Forms.Controls
 				var rect = new Win32.RECT();
 				Win32.SendMessage(textBox.Handle, Win32.WM.EM_GETRECT, IntPtr.Zero, ref rect);
 
-				// the text box can be inside another control (e.g. a stepper), so offset to the outer control's edges
-				var controlOrigin = Control.Parent != null ? Control.Parent.PointToScreen(Control.Location) : Control.PointToScreen(sd.Point.Empty);
-				var clientOrigin = textBox.PointToScreen(sd.Point.Empty);
-				var left = clientOrigin.X - controlOrigin.X + rect.left;
-				var top = clientOrigin.Y - controlOrigin.Y + rect.top;
+				var offset = ClientOffset;
+				var left = offset.Width + rect.left;
+				var top = offset.Height + rect.top;
 				return new PaddingF(left, top, Control.Width - (left + rect.width), Control.Height - (top + rect.height));
 			}
 		}

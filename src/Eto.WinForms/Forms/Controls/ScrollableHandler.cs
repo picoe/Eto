@@ -192,7 +192,7 @@ namespace Eto.WinForms.Forms.Controls
 				Handler = this,
 				Size = sd.Size.Empty,
 				MinimumSize = sd.Size.Empty,
-				BorderStyle = swf.BorderStyle.Fixed3D,
+				BorderStyle = WinConversions.BezelBorderStyle,
 				AutoScroll = true,
 				AutoSize = true,
 				AutoSizeMode = swf.AutoSizeMode.GrowAndShrink

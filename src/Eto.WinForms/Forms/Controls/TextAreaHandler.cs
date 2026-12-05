@@ -9,6 +9,25 @@ namespace Eto.WinForms.Forms.Controls
 	{
 		public bool AcceptsReturn { get; set; }
 
+		/// <summary>
+		/// Gets a value indicating the native control is initializing, where selection changes don't come from the user.
+		/// </summary>
+		public bool IsCreatingHandle { get; private set; }
+
+		protected override void OnHandleCreated(EventArgs e)
+		{
+			// in dark mode, setting the initial text colour raises a selection change
+			IsCreatingHandle = true;
+			try
+			{
+				base.OnHandleCreated(e);
+			}
+			finally
+			{
+				IsCreatingHandle = false;
+			}
+		}
+
 		protected override bool IsInputKey(swf.Keys keyData)
 		{
 			if (!AcceptsTab &&
@@ -93,7 +112,7 @@ namespace Eto.WinForms.Forms.Controls
 				case TextArea.SelectionChangedEvent:
 					Control.SelectionChanged += (sender, e) =>
 					{
-						if (SuppressSelectionChanged <= 0)
+						if (SuppressSelectionChanged <= 0 && !Control.IsCreatingHandle)
 							Callback.OnSelectionChanged(Widget, EventArgs.Empty);
 					};
 					break;
@@ -101,7 +120,7 @@ namespace Eto.WinForms.Forms.Controls
 					Control.SelectionChanged += (sender, e) =>
 					{
 						var caretIndex = CaretIndex;
-						if (SuppressSelectionChanged <= 0 && caretIndex != lastCaretIndex)
+						if (SuppressSelectionChanged <= 0 && !Control.IsCreatingHandle && caretIndex != lastCaretIndex)
 						{
 							Callback.OnCaretIndexChanged(Widget, EventArgs.Empty);
 							lastCaretIndex = caretIndex;

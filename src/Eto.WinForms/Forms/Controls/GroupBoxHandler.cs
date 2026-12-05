@@ -34,9 +34,11 @@ namespace Eto.WinForms.Forms.Controls
 		{
 			get
 			{
-				// the same space swf.GroupBox.DisplayRectangle leaves for the frame and caption
+				// the space swf.GroupBox.DisplayRectangle leaves for the frame and caption, which differs per renderer;
+				// its far edges are clamped when the box is small, so only its origin is reliable
+				var display = Control.DisplayRectangle;
 				var padding = Control.Padding;
-				var frame = new sd.Size(padding.Horizontal, Control.Font.Height + padding.Vertical) + Control.GetBorderSize();
+				var frame = new sd.Size(display.X + padding.Right, display.Y + padding.Bottom) + Control.GetBorderSize();
 				return DeviceUnitsToLogical(frame) + base.ContentPadding;
 			}
 		}

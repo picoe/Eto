@@ -10,8 +10,6 @@ namespace Eto.WinForms.CustomControls
 	[DesignerCategory("Code")]
 	public class ExtendedDateTimePicker : swf.DateTimePicker
 	{
-		static readonly sd.Image img = sd.Image.FromStream(Assembly.GetExecutingAssembly().GetManifestResourceStream("Eto.WinForms.CustomControls.CalendarPicker.png"));
-
 		int selectedSegment = -1;
 
 		const swf.TextFormatFlags RenderTextFormat = swf.TextFormatFlags.SingleLine
@@ -130,7 +128,7 @@ namespace Eto.WinForms.CustomControls
 					UpdateSegments();
 				var textWidth = segments.Count > 0 ? segments[segments.Count - 1].End : 0;
 				// left margin and calendar button, as laid out in OnPaint, plus a little room
-				var width = 2 + textWidth + img.Width + 14 + 2;
+				var width = 2 + textWidth + ButtonWidth + 2;
 				if (ShowCheckBox)
 				{
 					// measure against the screen, as CreateGraphics() would create the handle while laying out
@@ -268,8 +266,7 @@ namespace Eto.WinForms.CustomControls
 						var offset = 2;
 						if (ShowCheckBox)
 						{
-							var checkSize = swf.CheckBoxRenderer.GetGlyphSize(g, swf.VisualStyles.CheckBoxState.UncheckedNormal);
-							var checkOffset = (ClientSize.Height - checkSize.Height) / 2;
+							GetCheckBoxLayout(g, out var checkSize, out var checkOffset);
 							offset += checkOffset + checkSize.Width + 1;
 						}
 
@@ -290,7 +287,7 @@ namespace Eto.WinForms.CustomControls
 							}
 						}
 
-						if (mouse.X > offset && mouse.X < ClientSize.Width - img.Width - 14)
+						if (mouse.X > offset && mouse.X < ClientSize.Width - ButtonWidth)
 						{
 							Focus();
 							return;
@@ -328,9 +325,17 @@ namespace Eto.WinForms.CustomControls
 			rect.Height -= 1;
 
 			// background color
-			using (var bgBrush = new sd.SolidBrush(BackColor))
+			var modern = IsModern;
+#if NET11_0_OR_GREATER
+			if (modern)
+				Eto.WinForms.Forms.Controls.ModernFieldFrame.PaintBackground(g, this);
+			else
+#endif
 			{
-				g.FillRectangle(bgBrush, e.ClipRectangle);
+				using (var bgBrush = new sd.SolidBrush(BackColor))
+				{
+					g.FillRectangle(bgBrush, e.ClipRectangle);
+				}
 			}
 
 			// calculate text location
@@ -341,16 +346,20 @@ namespace Eto.WinForms.CustomControls
 			var textRect = rect;
 			textRect.X += 2;
 			textRect.Y += textOffset;
-			textRect.Width -= img.Width + 3 + 2;
+			textRect.Width -= IconSize.Width + ScaleToDevice(3) + 2;
 			textRect.Height -= textOffset * 2;
 
 			// check box
 			if (ShowCheckBox)
 			{
-				var checkState = GetCheckBoxState();
-				var checkSize = swf.CheckBoxRenderer.GetGlyphSize(g, checkState);
-				var checkOffset = (ClientSize.Height - checkSize.Height) / 2;
-				swf.CheckBoxRenderer.DrawCheckBox(g, new sd.Point(checkOffset, (ClientRectangle.Height - checkSize.Height) / 2), checkState);
+				GetCheckBoxLayout(g, out var checkSize, out var checkOffset);
+				var checkLocation = new sd.Point(checkOffset, (ClientRectangle.Height - checkSize.Height) / 2);
+#if NET11_0_OR_GREATER
+				if (UsesModernRenderer)
+					Eto.WinForms.Forms.Controls.ModernFieldFrame.PaintCheckBox(g, this, new sd.Rectangle(checkLocation, checkSize), Checked);
+				else
+#endif
+					swf.CheckBoxRenderer.DrawCheckBox(g, checkLocation, GetCheckBoxState());
 
 				// adjust text location
 				textRect.X += checkSize.Width + checkOffset + 1;
@@ -386,7 +395,17 @@ namespace Eto.WinForms.CustomControls
 			// calendar button
 			if (hover || calendarOpen)
 			{
-				var buttonRect = new sd.Rectangle(ClientRectangle.Width - img.Width - 14, 0, img.Width + 14, ClientRectangle.Height);
+				var buttonRect = new sd.Rectangle(ClientRectangle.Width - ButtonWidth, 0, ButtonWidth, ClientRectangle.Height);
+#if NET11_0_OR_GREATER
+				if (modern &&(calendarOpen || buttonRect.Contains(PointToClient(MousePosition))))
+				{
+					// a soft tint inside the frame, like the steppers' buttons
+					var inset = LogicalToDeviceUnits(3);
+					var tintRect = new sd.Rectangle(buttonRect.X, buttonRect.Y + inset, buttonRect.Width - inset, buttonRect.Height - inset * 2);
+					Eto.WinForms.Forms.Controls.ModernFieldFrame.PaintButtonTint(g, this, tintRect, calendarOpen);
+				}
+				else
+#endif
 				if (calendarOpen || buttonRect.Contains(PointToClient(MousePosition)))
 				{
 					var startColor = sd.Color.FromArgb(unchecked((int)0xFFE7F1FB));
@@ -402,8 +421,15 @@ namespace Eto.WinForms.CustomControls
 					}
 				}
 			}
-			g.DrawImage(img, ClientRectangle.Width - img.Width - 7, (ClientRectangle.Height - img.Height) / 2 + 1);
+			var iconSize = IconSize;
+			var iconRect = new sd.Rectangle(ClientRectangle.Width - iconSize.Width - ScaleToDevice(7), (ClientRectangle.Height - iconSize.Height) / 2 + 1, iconSize.Width, iconSize.Height);
+			DrawCalendarIcon(g, iconRect);
 
+#if NET11_0_OR_GREATER
+			if (modern)
+				Eto.WinForms.Forms.Controls.ModernFieldFrame.PaintBorder(g, this, hover, Focused);
+			else
+#endif
 			if (ShowBorder)
 			{
 				// border
@@ -413,6 +439,135 @@ namespace Eto.WinForms.CustomControls
 				}
 			}
 		}
+
+		const int IconWidth = 20;
+		const int IconHeight = 14;
+
+		sd.Size IconSize => new sd.Size(ScaleToDevice(IconWidth), ScaleToDevice(IconHeight));
+
+		// drawn rather than a bitmap so it stays crisp when scaled and follows the text color
+		void DrawCalendarIcon(sd.Graphics g, sd.Rectangle bounds)
+		{
+			var scale = bounds.Height / (float)IconHeight;
+			int S(float value) => (int)Math.Round(value * scale);
+			var color = Enabled ? Blend(BackColor, ForeColor, 0.8f) : sd.SystemColors.GrayText;
+			// whole-pixel sizes so the grid's gaps never round away
+			var stroke = Math.Max(1, S(1));
+			var gap = Math.Max(1, (int)scale);
+			var dot = Math.Max(1, S(2));
+			var header = stroke + Math.Max(1, S(2));
+			var pageSize = new sd.Size(stroke * 2 + dot * 3 + gap * 4, header + dot * 2 + gap * 3 + stroke);
+			var oldSmoothing = g.SmoothingMode;
+			using (var pen = new sd.Pen(color, stroke))
+			using (var brush = new sd.SolidBrush(color))
+			{
+				// page with a solid header band and a grid of days
+				var page = new sd.Rectangle(new sd.Point(bounds.X, bounds.Y + (bounds.Height - pageSize.Height) / 2), pageSize);
+				var outline = new sd.RectangleF(page.X + stroke / 2f, page.Y + stroke / 2f, page.Width - stroke, page.Height - stroke);
+				var radius = 1.5f * scale;
+				g.SmoothingMode = sd2.SmoothingMode.AntiAlias;
+				using (var path = new sd2.GraphicsPath())
+				{
+					var d = radius * 2;
+					path.AddArc(outline.X, outline.Y, d, d, 180, 90);
+					path.AddArc(outline.Right - d, outline.Y, d, d, 270, 90);
+					path.AddArc(outline.Right - d, outline.Bottom - d, d, d, 0, 90);
+					path.AddArc(outline.X, outline.Bottom - d, d, d, 90, 90);
+					path.CloseFigure();
+					g.DrawPath(pen, path);
+					var oldClip = g.Clip;
+					g.SetClip(path, sd2.CombineMode.Intersect);
+					g.FillRectangle(brush, page.X, page.Y, page.Width, header);
+					g.Clip = oldClip;
+				}
+
+				g.SmoothingMode = sd2.SmoothingMode.None;
+				for (int row = 0; row < 2; row++)
+					for (int col = 0; col < 3; col++)
+						g.FillRectangle(brush, page.X + stroke + gap + col * (dot + gap), page.Y + header + gap + row * (dot + gap), dot, dot);
+
+				// drop arrow, centred in the space beside the page and on its grid
+				var arrowWidth = S(7);
+				var arrowLeft = (page.Right + bounds.Right - arrowWidth) / 2;
+				var arrowTop = (int)Math.Round(page.Y + (header + page.Bottom - page.Y) / 2f - arrowWidth / 4f);
+				g.SmoothingMode = sd2.SmoothingMode.AntiAlias;
+				g.FillPolygon(brush, new[]
+				{
+					new sd.PointF(arrowLeft, arrowTop),
+					new sd.PointF(arrowLeft + arrowWidth, arrowTop),
+					new sd.PointF(arrowLeft + arrowWidth / 2f, arrowTop + arrowWidth / 2f)
+				});
+			}
+			g.SmoothingMode = oldSmoothing;
+		}
+
+		static sd.Color Blend(sd.Color from, sd.Color to, float amount) => sd.Color.FromArgb(
+			(int)Math.Round(from.R + (to.R - from.R) * amount),
+			(int)Math.Round(from.G + (to.G - from.G) * amount),
+			(int)Math.Round(from.B + (to.B - from.B) * amount));
+
+		int ButtonWidth => IconSize.Width + ScaleToDevice(14);
+
+		// follows the DPI the rest of the WinForms backend lays out with on each runtime
+		int ScaleToDevice(int value) =>
+#if NET9_0_OR_GREATER
+			LogicalToDeviceUnits(value);
+#else
+			(int)Math.Round(value * Win32.SystemDpi);
+#endif
+
+		// size and left inset of the check box, as OnPaint lays it out
+		void GetCheckBoxLayout(sd.Graphics g, out sd.Size size, out int offset)
+		{
+#if NET11_0_OR_GREATER
+			if (UsesModernRenderer)
+			{
+				// a fixed inset like a text box's, rather than centring it, so it stays near the edge in tall fields
+				var side = ScaleToDevice(Eto.WinForms.Forms.Controls.ModernFieldFrame.CheckBoxSize);
+				size = new sd.Size(side, side);
+				offset = ScaleToDevice(5);
+				return;
+			}
+#endif
+			size = swf.CheckBoxRenderer.GetGlyphSize(g, swf.VisualStyles.CheckBoxState.UncheckedNormal);
+			offset = (ClientSize.Height - size.Height) / 2;
+		}
+
+#if NET11_0_OR_GREATER
+		bool UsesModernRenderer => EffectiveVisualStylesMode >= swf.VisualStylesMode.Net11;
+
+		static readonly FieldInfo PrefHeightCacheField = typeof(swf.DateTimePicker).GetField("_prefHeightCache", BindingFlags.Instance | BindingFlags.NonPublic);
+
+		int ModernHeight => Eto.WinForms.Forms.Controls.ModernFieldFrame.GetTextBoxHeight(this, ShowBorder ? swf.BorderStyle.Fixed3D : swf.BorderStyle.None);
+
+		protected override void SetBoundsCore(int x, int y, int width, int height, swf.BoundsSpecified specified)
+		{
+			// match the height the modern renderer gives a text box, rather than the native picker's
+			if (UsesModernRenderer)
+			{
+				height = ModernHeight;
+				// WinForms snaps the height back to its cached preferred height, so give it ours
+				PrefHeightCacheField?.SetValue(this, (short)height);
+			}
+			base.SetBoundsCore(x, y, width, height, specified);
+		}
+
+		public override sd.Size GetPreferredSize(sd.Size proposedSize)
+		{
+			var size = base.GetPreferredSize(proposedSize);
+			if (UsesModernRenderer)
+				size.Height = ModernHeight;
+			return size;
+		}
+#endif
+
+		// matches the frame the modern .NET 11 renderer gives text boxes
+		bool IsModern =>
+#if NET11_0_OR_GREATER
+			ShowBorder && EffectiveVisualStylesMode >= swf.VisualStylesMode.Net11 && Eto.WinForms.Forms.Controls.ModernFieldFrame.CanPaint(this);
+#else
+			false;
+#endif
 
 		private swf.VisualStyles.CheckBoxState GetCheckBoxState()
 		{

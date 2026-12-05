@@ -6,6 +6,41 @@ namespace Eto.WinForms.Forms.Controls
 		{
 			public NumericStepperHandler Handler { get; set; }
 
+#if NET11_0_OR_GREATER
+			ModernFieldState modernState;
+			bool modernButtons;
+
+			protected override void SetBoundsCore(int x, int y, int width, int height, swf.BoundsSpecified specified)
+			{
+				// the modern renderer sizes up-downs by its own rule, so take the height a text box would have instead
+				if (EffectiveVisualStylesMode >= swf.VisualStylesMode.Net11)
+					height = ModernFieldFrame.GetTextBoxHeight(this, BorderStyle);
+				base.SetBoundsCore(x, y, width, height, specified);
+			}
+
+			protected override void OnHandleCreated(EventArgs e)
+			{
+				base.OnHandleCreated(e);
+				if (!modernButtons && EffectiveVisualStylesMode >= swf.VisualStylesMode.Net11)
+				{
+					modernButtons = true;
+					ModernSpinButtons.Attach(this);
+				}
+			}
+
+			protected override void OnPaint(swf.PaintEventArgs e)
+			{
+				// the modern renderer outlines up-downs more heavily than text boxes, so match the text box instead
+				if (EffectiveVisualStylesMode >= swf.VisualStylesMode.Net11 && BorderStyle == swf.BorderStyle.Fixed3D && ModernFieldFrame.CanPaint(this))
+				{
+					modernState ??= new ModernFieldState(this);
+					modernState.Paint(e.Graphics);
+					return;
+				}
+				base.OnPaint(e);
+			}
+#endif
+
 			public override void UpButton()
 			{
 				if (ReadOnly)
@@ -53,7 +88,7 @@ namespace Eto.WinForms.Forms.Controls
 							if (h.HasFormatString && result > 0 && NumberStringsMatch((-result).ToString(h.ComputedFormatString, h.CultureInfo), Text))
 								result = -result;
 
-							Value = Math.Min(Maximum, Math.Max(Minimum, (decimal)result));
+							Value = Math.Min(Maximum, Math.Max(Minimum, DoubleToDecimal(result)));
 
 							if (changing)
 								ChangingText = true;
@@ -65,7 +100,7 @@ namespace Eto.WinForms.Forms.Controls
 						if (h.HasFormatString && NumberStringsMatch(0.0.ToString(h.ComputedFormatString, h.CultureInfo), Text))
 						{
 							result = 0;
-							Value = Math.Min(Maximum, Math.Max(Minimum, (decimal)result));
+							Value = Math.Min(Maximum, Math.Max(Minimum, DoubleToDecimal(result)));
 							if (changing)
 								ChangingText = true;
 							Text = result.ToString(h.ComputedFormatString, h.CultureInfo);
@@ -120,7 +155,13 @@ namespace Eto.WinForms.Forms.Controls
 					size.Width = basePreferredSize.Width;
 
 				if (size.Height < 0)
+				{
 					size.Height = basePreferredSize.Height;
+#if NET11_0_OR_GREATER
+					if (EffectiveVisualStylesMode >= swf.VisualStylesMode.Net11)
+						size.Height = ModernFieldFrame.GetTextBoxHeight(this, BorderStyle);
+#endif
+				}
 				return size.ToSD();
 			}
 		}
@@ -143,7 +184,7 @@ namespace Eto.WinForms.Forms.Controls
 				// ensure value is always shown
 				if (string.IsNullOrEmpty(Control.Text))
 				{
-					Control.Value = (decimal)Math.Round(Math.Max(MinValue, Math.Min(MaxValue, 0)), DecimalPlaces);
+					Control.Value = DoubleToDecimal(Math.Round(Math.Max(MinValue, Math.Min(MaxValue, 0)), DecimalPlaces));
 					Control.UpdateText();
 				}
 			};
@@ -224,7 +265,7 @@ namespace Eto.WinForms.Forms.Controls
 			get { return (double)Control.Increment; }
 			set
 			{
-				Control.Increment = (decimal)value;
+				Control.Increment = DoubleToDecimal(value);
 				SetMinMaxValues();
 			}
 		}
@@ -355,13 +396,15 @@ namespace Eto.WinForms.Forms.Controls
 			valueChanging--;
 		}
 		
-		decimal DoubleToDecimal(double value)
+		static decimal DoubleToDecimal(double value)
 		{
 			if (double.IsNegativeInfinity(value) || value < (double)decimal.MinValue)
 				return decimal.MinValue;
 			if (double.IsPositiveInfinity(value) || value > (double)decimal.MaxValue)
 				return decimal.MaxValue;
-			return (decimal)value;
+			// .NET 11 converts the exact binary value (0.1 becomes 0.1000000000000000055...), so go through the
+			// shortest round-trip digits like earlier runtimes did, otherwise stepping and limits drift
+			return decimal.Parse(value.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
 		}
 
 		void UpdateFormat()
