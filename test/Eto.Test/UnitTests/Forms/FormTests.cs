@@ -473,6 +473,82 @@ public class FormTests : WindowTests<Form>
 		public int IntValue { get; set; }
 	}
 	
+	// Owned forms close with their owner the way WinForms does it: the owned forms are asked first and any of them
+	// can cancel, then they close before their owner.
+	[Test]
+	public void ClosingOwnerShouldCloseOwnedForms() => Async(async () =>
+	{
+		var owner = new Form { ClientSize = new Size(200, 200) };
+		var owned = new Form { ClientSize = new Size(100, 100), Owner = owner };
+		try
+		{
+			var events = new List<string>();
+			owner.Closing += (sender, e) => events.Add("owner.Closing");
+			owner.Closed += (sender, e) => events.Add("owner.Closed");
+			owned.Closing += (sender, e) => events.Add("owned.Closing");
+			owned.Closed += (sender, e) => events.Add("owned.Closed");
+
+			var ownerShown = WaitEventAsync<EventArgs>(h => owner.Shown += h);
+			var ownerClosed = owner.ShowAsync();
+			await ownerShown;
+
+			var ownedShown = WaitEventAsync<EventArgs>(h => owned.Shown += h);
+			var ownedClosed = owned.ShowAsync();
+			await ownedShown;
+
+			owner.Close();
+			await ownerClosed;
+			await Task.WhenAny(ownedClosed, Task.Delay(1000));
+
+			Assert.That(ownedClosed.IsCompleted, Is.True, "#1 The owned form should close along with its owner");
+			Assert.That(owned.Visible, Is.False, "#2 The owned form should be hidden");
+			Assert.That(events, Is.EqualTo(new[] { "owned.Closing", "owner.Closing", "owned.Closed", "owner.Closed" }), "#3 The owned form should be asked first, and close before its owner");
+		}
+		finally
+		{
+			// don't leave the owned form open for the next test when this fails
+			if (owned.Loaded)
+				await CloseAsync(owned);
+		}
+	});
+
+	[Test]
+	public void CancellingClosingOfOwnedFormShouldCancelClosingOwner() => Async(async () =>
+	{
+		var owner = new Form { ClientSize = new Size(200, 200) };
+		var owned = new Form { ClientSize = new Size(100, 100), Owner = owner };
+		var cancel = true;
+		owned.Closing += (sender, e) => e.Cancel = cancel;
+		bool? ownerClosingCancelled = null;
+		owner.Closing += (sender, e) => ownerClosingCancelled = e.Cancel;
+		try
+		{
+			var ownerShown = WaitEventAsync<EventArgs>(h => owner.Shown += h);
+			owner.Show();
+			await ownerShown;
+
+			var ownedShown = WaitEventAsync<EventArgs>(h => owned.Shown += h);
+			owned.Show();
+			await ownedShown;
+
+			owner.Close();
+			// closing is cancelled synchronously, this only gives a window time to wrongly go away
+			await Task.Delay(250);
+
+			Assert.That(ownerClosingCancelled, Is.True, "#1 The owner's Closing should be raised already cancelled");
+			Assert.That(owner.Loaded && owner.Visible, Is.True, "#2 The owner should stay open");
+			Assert.That(owned.Loaded && owned.Visible, Is.True, "#3 The owned form should stay open");
+		}
+		finally
+		{
+			cancel = false;
+			if (owned.Loaded)
+				await CloseAsync(owned);
+			if (owner.Loaded)
+				await CloseAsync(owner);
+		}
+	});
+
 	[Test]
 	public void HiddenFormShouldNotShowWhenSettingOwner() => Async(async () => {
 		var child = new Form();
