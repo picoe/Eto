@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Eto.WinUI.Drawing;
 
 namespace Eto.WinUI.Forms;
 
@@ -319,8 +320,88 @@ internal class ScreenHandler : WidgetHandler<ScreenHandler.ScreenInfo, Screen>, 
 
 	public Image GetImage(RectangleF rect)
 	{
-		throw new NotSupportedException("Screen capture is not implemented for Eto.WinUI.");
+		// rect is in logical units from the screen's top left, the image has the screen's actual pixels
+		var adjustedRect = rect * Control.LogicalPixelSize;
+		adjustedRect.Location += Control.Bounds.Location;
+		var realRect = Rectangle.Ceiling(adjustedRect);
+		var width = Math.Max(1, realRect.Width);
+		var height = Math.Max(1, realRect.Height);
+
+		var screenDC = GetDC(IntPtr.Zero);
+		var memoryDC = CreateCompatibleDC(screenDC);
+		var info = new BITMAPINFOHEADER
+		{
+			biSize = Marshal.SizeOf<BITMAPINFOHEADER>(),
+			biWidth = width,
+			biHeight = -height, // top-down, so rows are in the order Eto expects
+			biPlanes = 1,
+			biBitCount = 32
+		};
+		var dib = CreateDIBSection(screenDC, ref info, 0, out var bits, IntPtr.Zero, 0);
+		try
+		{
+			if (dib == IntPtr.Zero)
+				throw new InvalidOperationException("Could not create a bitmap to capture the screen");
+			var old = SelectObject(memoryDC, dib);
+			// CAPTUREBLT includes layered windows, such as WinUI popups
+			BitBlt(memoryDC, 0, 0, width, height, screenDC, realRect.X, realRect.Y, SRCCOPY | CAPTUREBLT);
+			SelectObject(memoryDC, old);
+
+			var pixels = new byte[width * height * 4];
+			Marshal.Copy(bits, pixels, 0, pixels.Length);
+			// GDI leaves alpha at zero
+			for (int i = 3; i < pixels.Length; i += 4)
+				pixels[i] = 255;
+			return new Bitmap(new BitmapHandler(width, height, pixels));
+		}
+		finally
+		{
+			if (dib != IntPtr.Zero)
+				DeleteObject(dib);
+			DeleteDC(memoryDC);
+			ReleaseDC(IntPtr.Zero, screenDC);
+		}
 	}
+
+	const int SRCCOPY = 0x00CC0020;
+	const int CAPTUREBLT = 0x40000000;
+
+	[StructLayout(LayoutKind.Sequential)]
+	struct BITMAPINFOHEADER
+	{
+		public int biSize;
+		public int biWidth;
+		public int biHeight;
+		public short biPlanes;
+		public short biBitCount;
+		public int biCompression;
+		public int biSizeImage;
+		public int biXPelsPerMeter;
+		public int biYPelsPerMeter;
+		public int biClrUsed;
+		public int biClrImportant;
+	}
+
+	[DllImport("user32.dll")]
+	static extern IntPtr GetDC(IntPtr hWnd);
+
+	[DllImport("user32.dll")]
+	static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+
+	[DllImport("gdi32.dll")]
+	static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+
+	[DllImport("gdi32.dll")]
+	static extern IntPtr CreateDIBSection(IntPtr hdc, ref BITMAPINFOHEADER pbmi, uint usage, out IntPtr bits, IntPtr hSection, uint offset);
+
+	[DllImport("gdi32.dll")]
+	static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+
+	[DllImport("gdi32.dll")]
+	static extern bool DeleteObject(IntPtr obj);
+
+	[DllImport("gdi32.dll")]
+	static extern bool BitBlt(IntPtr hdcDest, int x, int y, int width, int height, IntPtr hdcSrc, int srcX, int srcY, int rop);
 
 	const int MONITORINFOF_PRIMARY = 0x00000001;
 	const int BITSPIXEL = 12;
