@@ -541,7 +541,12 @@ namespace Eto.GtkSharp.Forms.Controls
 			collection.ExpandItems();
 			suppressExpandCollapseEvents--;
 
-			// restore selection
+			RestoreSelection(items);
+			RestoreScrollState(scrollState);
+		}
+
+		void RestoreSelection(object[] items)
+		{
 			SkipSelectedChange = true;
 			bool selectionChanged = false;
 			Control.Selection.UnselectAll();
@@ -558,7 +563,6 @@ namespace Eto.GtkSharp.Forms.Controls
 				TriggerSelectionChanged();
 			}
 			SkipSelectedChange = false;
-			RestoreScrollState(scrollState);
 		}
 
 		public void ReloadItem(ITreeGridItem item, bool reloadChildren)
@@ -567,6 +571,9 @@ namespace Eto.GtkSharp.Forms.Controls
 			var path = model.GetPathFromItem(item);
 			if (path != null && path.Depth > 0 && !ReferenceEquals(item, collection.Collection))
 			{
+				// collapsing the row or removing it deselects its children, so restore the selection after
+				var selectedItems = SelectedItems.ToArray();
+				SkipSelectedChange = true;
 				suppressExpandCollapseEvents++;
 				var wasExpanded = tree.GetRowExpanded(path);
 
@@ -600,6 +607,8 @@ namespace Eto.GtkSharp.Forms.Controls
 					tree.Model.EmitRowChanged(path, iter);
 				}
 				suppressExpandCollapseEvents--;
+				SkipSelectedChange = false;
+				RestoreSelection(selectedItems);
 			}
 			else
 				ReloadData();
