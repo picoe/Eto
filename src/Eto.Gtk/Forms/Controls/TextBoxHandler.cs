@@ -571,6 +571,13 @@ namespace Eto.GtkSharp.Forms.Controls
 			get
 			{
 #if GTK3
+				var allocation = Control.Allocation;
+				if (Control.IsRealized && allocation.Width > 1 && allocation.Height > 1)
+				{
+					// exact, and also accounts for the padding of internal nodes and the buttons of a spin button
+					var area = Control.TextArea;
+					return new PaddingF(area.X, area.Y, allocation.Width - area.Right, allocation.Height - area.Bottom);
+				}
 				// the entry lays its text out inside its padding and border, which also works before it is allocated
 				var style = Control.StyleContext;
 				var padding = style.GetPadding(style.State);
