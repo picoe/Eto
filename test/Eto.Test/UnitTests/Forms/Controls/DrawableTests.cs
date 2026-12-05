@@ -64,14 +64,16 @@ namespace Eto.Test.UnitTests.Forms.Controls
 				};
 
 				form.Content = drawable;
-				form.Width = 100;
+				// Wide enough for a GTK client side decorated window, whose titlebar needs room for a minimal
+				// title and close button, but still much narrower than the label.
+				form.Width = 200;
 				form.WindowStyle = WindowStyle.Utility;
 			},
 			() =>
 			{
 				Assert.That(labelThatShouldWrap.Height, Is.GreaterThanOrEqualTo(20), "#1 - Label should have wrapped!");
 
-				Assert.That(form.Width, Is.EqualTo(100), "#2 - Form width should be 100");
+				Assert.That(form.Width, Is.EqualTo(200), "#2 - Form width should be 200");
 			}
 			);
 		}
