@@ -47,6 +47,22 @@
 			{
 			}
 
+#if NET11_0_OR_GREATER
+			ModernFieldState modernState;
+
+			protected override void OnPaint(swf.PaintEventArgs e)
+			{
+				// the modern renderer outlines up-downs more heavily than text boxes, so match the text box instead
+				if (EffectiveVisualStylesMode >= swf.VisualStylesMode.Net11 && BorderStyle == swf.BorderStyle.Fixed3D && ModernFieldFrame.CanPaint(this))
+				{
+					modernState ??= new ModernFieldState(this);
+					modernState.Paint(e.Graphics);
+					return;
+				}
+				base.OnPaint(e);
+			}
+#endif
+
 			public override sd.Size GetPreferredSize(sd.Size proposedSize)
 			{
 				// fix preferred size from being different from actual size, which causes the control

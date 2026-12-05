@@ -16,6 +16,7 @@ namespace Eto.WinForms.Forms.Controls
 			{
 				this.handler = handler;
 				DrawMode = swf.DrawMode.OwnerDrawVariable;
+				BorderStyle = WinConversions.BezelBorderStyle;
 				SetStyle(swf.ControlStyles.UserPaint | swf.ControlStyles.OptimizedDoubleBuffer | swf.ControlStyles.EnableNotifyMessage | swf.ControlStyles.ResizeRedraw, true);
 				ResizeRedraw = false;
 			}

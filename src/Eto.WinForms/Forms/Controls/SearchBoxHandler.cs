@@ -5,24 +5,25 @@ namespace Eto.WinForms.Forms.Controls
 	{
 		private readonly swf.PictureBox searchImage;
 
-		private readonly swf.Button clearSearchButton;
+		// a picture box, as a flat button still gets a border in dark mode
+		private readonly swf.PictureBox clearSearchButton;
 
 		public EtoSearchTextBox()
 		{
 			var scaledSize = this.LogicalToDeviceUnits(new sd.Size(16, 16));
 
-			clearSearchButton = new swf.Button
+			clearSearchButton = new swf.PictureBox
 			{
 				Dock = swf.DockStyle.Right,
 				Size = scaledSize,
-				TabStop = false,
-				FlatStyle = swf.FlatStyle.Flat,
 				Cursor = swf.Cursors.Arrow,
-				ImageAlign = sd.ContentAlignment.MiddleCenter,
+				SizeMode = swf.PictureBoxSizeMode.CenterImage,
 				Image = CreateClearImage(scaledSize.Width)
 			};
-			clearSearchButton.FlatAppearance.BorderSize = 0;
 			clearSearchButton.Click += Clear_Click;
+			clearSearchButton.MouseEnter += (s, e) => SetClearHover(true);
+			clearSearchButton.MouseLeave += (s, e) => SetClearHover(false);
+			clearSearchButton.Paint += ClearSearchButton_Paint;
 
 			searchImage = new swf.PictureBox
 			{
@@ -59,6 +60,43 @@ namespace Eto.WinForms.Forms.Controls
 			Win32.SendMessage(Handle, Win32.WM.EM_SETMARGINS, (IntPtr)3, (IntPtr)((this.LogicalToDeviceUnits(16) << 16) + this.LogicalToDeviceUnits(16)));
 		}
 
+		private bool clearHover;
+
+		private void SetClearHover(bool hover)
+		{
+			clearHover = hover;
+			clearSearchButton.Invalidate();
+		}
+
+		private void ClearSearchButton_Paint(object sender, swf.PaintEventArgs e)
+		{
+			if (!clearHover)
+				return;
+
+			// tint from the text colours so it suits light, dark and custom colours
+			var back = BackColor;
+			var fore = ForeColor;
+			const float amount = 0.15f;
+			var tint = sd.Color.FromArgb(
+				(int)(back.R + (fore.R - back.R) * amount),
+				(int)(back.G + (fore.G - back.G) * amount),
+				(int)(back.B + (fore.B - back.B) * amount));
+
+			var size = clearSearchButton.ClientSize;
+			// inset so the text box's rounded corner doesn't clip it
+			var diameter = Math.Min(size.Width, size.Height) - clearSearchButton.LogicalToDeviceUnits(2);
+			var circle = new sd.Rectangle((size.Width - diameter) / 2, (size.Height - diameter) / 2, diameter, diameter);
+
+			// the image is already painted, so draw the circle then the image over it again
+			e.Graphics.SmoothingMode = sd2.SmoothingMode.AntiAlias;
+			using (var brush = new sd.SolidBrush(tint))
+				e.Graphics.FillEllipse(brush, circle);
+
+			var image = clearSearchButton.Image;
+			if (image != null)
+				e.Graphics.DrawImage(image, (size.Width - image.Width) / 2, (size.Height - image.Height) / 2, image.Width, image.Height);
+		}
+
 		private void Clear_Click(object sender, EventArgs e)
 		{
 			Text = string.Empty;
@@ -77,6 +115,8 @@ namespace Eto.WinForms.Forms.Controls
 			if (clearSearchButton.Visible != showClearButton)
 			{
 				clearSearchButton.Visible = showClearButton;
+				// it hides under the mouse when clicked, so it never gets MouseLeave
+				clearHover = false;
 			}
 		}
 

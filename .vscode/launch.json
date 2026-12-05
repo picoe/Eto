@@ -124,6 +124,18 @@
 			"justMyCode": false
 		},
 		{
+			// only built when the .NET 11 SDK is installed
+			"name": "Eto.Test.WinForms - .NET 11",
+			"type": "coreclr",
+			"request": "launch",
+			"preLaunchTask": "build-winforms",
+			"program": "${workspaceFolder}/artifacts/test/Eto.Test.WinForms/${config:var.configuration}/net11.0-windows/Eto.Test.WinForms.exe",
+			"args": [],
+			"console": "internalConsole",
+			"internalConsoleOptions": "openOnSessionStart",
+			"justMyCode": false
+		},
+		{
 			"name": "Eto.Test.WinForms - .NET 4.8",
 			"type": "clr",
 			"request": "launch",

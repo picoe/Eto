@@ -2,11 +2,14 @@
 
   <PropertyGroup>
     <TargetFrameworks Condition="$(TargetFrameworkOverride) == ''">net461;net6.0-windows;net8.0-windows;net10.0-windows</TargetFrameworks>
+    <!-- .NET 11 brings WinForms theming fixes, so build for it whenever the SDK can -->
+    <TargetFrameworks Condition="$(TargetFrameworkOverride) == '' and $([MSBuild]::VersionGreaterThanOrEquals($(NETCoreSdkVersion), '11.0'))">$(TargetFrameworks);net11.0-windows</TargetFrameworks>
     <TargetFrameworks Condition="$(TargetFrameworkOverride) != ''">$(TargetFrameworkOverride)</TargetFrameworks>
     <OutputType>Library</OutputType>
     <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
     <DefineConstants>$(DefineConstants);WINFORMS</DefineConstants>
-    <NoWarn>MSB4011;WFO1000;$(NoWarn)</NoWarn>
+    <!-- WFO2000: .NET 11 designer analyzer for getters returning new objects, not relevant to a toolkit -->
+    <NoWarn>MSB4011;WFO1000;WFO2000;$(NoWarn)</NoWarn>
     <UseWindowsForms>true</UseWindowsForms>
     <GenerateResourceUsePreserializedResources>True</GenerateResourceUsePreserializedResources>
   </PropertyGroup>
@@ -135,10 +138,6 @@ You do not need to use any of the classes of this assembly (unless customizing t
 
   <ItemGroup>
     <ProjectReference Include="..\Eto\Eto.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Include="CustomControls\CalendarPicker.png" />
   </ItemGroup>
 
   <ItemGroup>

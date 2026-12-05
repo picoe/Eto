@@ -40,6 +40,14 @@ namespace Eto.WinForms.Forms.Controls
 
 			public EtoDataGridView() { DoubleBuffered = true; }
 
+			protected override void OnPaint(swf.PaintEventArgs e)
+			{
+				base.OnPaint(e);
+				// the grid paints its line border with ControlText, which is white in dark mode
+				if (BorderStyle == swf.BorderStyle.FixedSingle && WinConversions.IsDarkMode)
+					e.Graphics.DrawRectangle(sd.SystemPens.ControlDarkDark, 0, 0, Width - 1, Height - 1);
+			}
+
 			sd.Size GetSizeWithData(sd.Size proposedSize)
 			{
 				int width = RowHeadersWidth;
@@ -125,6 +133,14 @@ namespace Eto.WinForms.Forms.Controls
 				AutoSizeColumnsMode = swf.DataGridViewAutoSizeColumnsMode.DisplayedCells,
 				ColumnHeadersHeightSizeMode = swf.DataGridViewColumnHeadersHeightSizeMode.DisableResizing
 			};
+			if (WinConversions.IsDarkMode)
+			{
+				// the themed header is always light, so draw it flat with the dark system colours
+				Control.EnableHeadersVisualStyles = false;
+				var headerStyle = Control.ColumnHeadersDefaultCellStyle;
+				headerStyle.BackColor = headerStyle.SelectionBackColor = sd.SystemColors.Control;
+				headerStyle.ForeColor = headerStyle.SelectionForeColor = sd.SystemColors.ControlText;
+			}
 			Control.CellValueNeeded += (sender, e) =>
 			{
 				var item = GetItemAtRow(e.RowIndex);
