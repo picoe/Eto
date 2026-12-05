@@ -184,6 +184,7 @@ namespace Eto
 			CLEAR = 0x0303,
 			CLIPBOARDUPDATE = 0x031D,
 
+			BCM_SETIMAGELIST = 0x1602,
 			ERASEBKGND = 0x14,
 
 			TV_FIRST = 0x1100,
@@ -453,6 +454,26 @@ namespace Eto
 
 		[DllImport("user32.dll", CharSet = CharSet.Auto)]
 		public static extern IntPtr SendMessage(IntPtr hWnd, WM wMsg, IntPtr wParam, ref RECT lParam);
+
+		[StructLayout(LayoutKind.Sequential)]
+		public struct BUTTON_IMAGELIST
+		{
+			public IntPtr himl;
+			public RECT margin;
+			public BUTTON_IMAGELIST_ALIGN uAlign;
+		}
+
+		public enum BUTTON_IMAGELIST_ALIGN : uint
+		{
+			LEFT = 0,
+			RIGHT = 1,
+			TOP = 2,
+			BOTTOM = 3,
+			CENTER = 4
+		}
+
+		[DllImport("user32.dll")]
+		public static extern IntPtr SendMessage(IntPtr hWnd, WM wMsg, IntPtr wParam, ref BUTTON_IMAGELIST lParam);
 
 
 		[DllImport("user32.dll", CharSet = CharSet.Auto)]
