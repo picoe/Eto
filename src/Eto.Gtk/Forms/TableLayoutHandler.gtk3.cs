@@ -23,7 +23,6 @@ namespace Eto.GtkSharp.Forms
 			}
 		}
 
-		Gtk.Alignment align;
 		Gtk.EventBox box;
 		bool[] columnScale;
 		int lastColumnScale;
@@ -48,14 +47,8 @@ namespace Eto.GtkSharp.Forms
 
 		public Padding Padding
 		{
-			get => new Padding((int)align.LeftPadding, (int)align.TopPadding, (int)align.RightPadding, (int)align.BottomPadding);
-			set
-			{
-				align.LeftPadding = (uint)value.Left;
-				align.RightPadding = (uint)value.Right;
-				align.TopPadding = (uint)value.Top;
-				align.BottomPadding = (uint)value.Bottom;
-			}
+			get => Control.GetMargin();
+			set => Control.SetMargin(value);
 		}
 
 		public void Add(Control child, int x, int y)
@@ -76,12 +69,9 @@ namespace Eto.GtkSharp.Forms
 
 		public TableLayoutHandler()
 		{
-			align = new Gtk.Alignment(0, 0, 1.0F, 1.0F);
-			align.Hexpand = false;
-			align.Vexpand = false;
-			box = new EtoEventBox { Child = align, Handler = this };
-			Control = new EtoGrid();
-			align.Add(Control);
+			// the grid fills the box, but its children's expand flags must not propagate to our parent
+			Control = new EtoGrid { Hexpand = false, Vexpand = false };
+			box = new EtoEventBox { Child = Control, Handler = this };
 		}
 
 		public void CreateControl(int cols, int rows)

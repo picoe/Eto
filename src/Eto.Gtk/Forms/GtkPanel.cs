@@ -10,7 +10,8 @@ namespace Eto.GtkSharp.Forms
 		where TWidget: Panel
 		where TCallback: Panel.ICallback
 	{
-		readonly Gtk.Alignment alignment;
+		// holds the content, with the padding as its margins
+		readonly Gtk.Box contentBox;
 		Control content;
 
 		public override Gtk.Widget ContainerContentControl
@@ -20,7 +21,7 @@ namespace Eto.GtkSharp.Forms
 
 		protected GtkPanel()
 		{
-			alignment = new Gtk.Alignment(0, 0, 1, 1);
+			contentBox = new Gtk.Box(Gtk.Orientation.Horizontal, 0);
 		}
 
 		protected virtual bool UseMinimumSizeRequested { get { return true; } }
@@ -28,7 +29,7 @@ namespace Eto.GtkSharp.Forms
 		protected override void Initialize()
 		{
 			base.Initialize();
-			SetContainerContent(alignment);
+			SetContainerContent(contentBox);
 
 			#if GTK2
 			if (UseMinimumSizeRequested)
@@ -92,14 +93,8 @@ namespace Eto.GtkSharp.Forms
 
 		public virtual Padding Padding
 		{
-			get => new Padding((int)alignment.LeftPadding, (int)alignment.TopPadding, (int)alignment.RightPadding, (int)alignment.BottomPadding);
-			set
-			{
-				alignment.LeftPadding = (uint)value.Left;
-				alignment.RightPadding = (uint)value.Right;
-				alignment.TopPadding = (uint)value.Top;
-				alignment.BottomPadding = (uint)value.Bottom;
-			}
+			get => contentBox.GetMargin();
+			set => contentBox.SetMargin(value);
 		}
 
 		public Control Content
@@ -110,7 +105,7 @@ namespace Eto.GtkSharp.Forms
 				if (!ReferenceEquals(content, value))
 				{
 					if (content != null)
-						alignment.Remove(content.GetContainerWidget());
+						contentBox.Remove(content.GetContainerWidget());
 					content = value;
 					var widget = content.GetContainerWidget();
 					if (widget != null)
@@ -118,7 +113,7 @@ namespace Eto.GtkSharp.Forms
 						if (widget.Parent != null)
 							((Gtk.Container)widget.Parent).Remove(widget);
 						widget.ShowAll();
-						alignment.Child = widget;
+						contentBox.PackStart(widget, true, true, 0);
 					}
 					InvalidateMeasure();					
 				}

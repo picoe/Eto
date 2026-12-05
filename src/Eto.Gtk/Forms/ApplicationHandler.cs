@@ -65,6 +65,8 @@ namespace Eto.GtkSharp.Forms
 			set
 			{
 				badgeLabel = value;
+				// GtkStatusIcon is deprecated without a replacement in GTK 3, and is the only way to show the badge.
+#pragma warning disable 612
 				if (!string.IsNullOrEmpty(badgeLabel))
 				{
 					if (statusIcon == null)
@@ -96,6 +98,7 @@ namespace Eto.GtkSharp.Forms
 				}
 				else if (statusIcon != null)
 					statusIcon.Visible = false;
+#pragma warning restore 612
 			}
 		}
 
@@ -261,20 +264,12 @@ namespace Eto.GtkSharp.Forms
 
 		private static bool AnyIsActiveWindow(Gtk.Window[] windows)
 		{
-			var activeWindow = Gdk.Screen.Default.ActiveWindow;
-			if (activeWindow != null)
+			// the window manager reports which toplevel is active through its focused state
+			for (int i = 0; i < windows.Length; i++)
 			{
-				var activeWindowHandle = activeWindow.Handle;
-				for (int i = 0; i < windows.Length; i++)
-				{
-					Gtk.Window window = windows[i];
-					var gdkwindow = window.GetWindow();
-					if (gdkwindow != null && gdkwindow.Handle == activeWindowHandle)
-					{
-						return true;
-					}
-				}
-				activeWindow.Dispose();
+				var gdkwindow = windows[i].GetWindow();
+				if (gdkwindow != null && gdkwindow.State.HasFlag(Gdk.WindowState.Focused))
+					return true;
 			}
 
 			return false;
@@ -313,7 +308,6 @@ namespace Eto.GtkSharp.Forms
 
 		public void Run()
 		{
-			//if (!Platform.IsWindows) Gdk.Threads.Init(); // do this in windows, and it stalls!  ugh
 			MainThreadID = Thread.CurrentThread.ManagedThreadId;
 
 			Callback.OnInitialized(Widget, EventArgs.Empty);
@@ -327,8 +321,6 @@ namespace Eto.GtkSharp.Forms
 						reset.Set();
 					invokeResetEvents.Clear();
 				}
-
-				Gdk.Threads.Leave();
 			}
 
 			if (EtoEnvironment.Platform.IsLinux)
@@ -385,9 +377,10 @@ namespace Eto.GtkSharp.Forms
 			}
 			catch
 			{
-				// Use fallback for recent mono versions that do not support UseShellExecute.
-				url = Uri.EscapeUriString(url);
-				Process.Start("xdg-open", url);
+				// Fall back to GIO's default handler when the runtime does not support UseShellExecute.
+				// Uri escapes anything invalid, and turns an absolute path into a file:// uri.
+				var uri = Uri.TryCreate(url, UriKind.Absolute, out var parsed) ? parsed.AbsoluteUri : url;
+				Gtk.Global.ShowUriOnWindow(null, uri, Gtk.Global.CurrentEventTime);
 			}
 		}
 

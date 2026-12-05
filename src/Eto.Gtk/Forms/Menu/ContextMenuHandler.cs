@@ -139,29 +139,41 @@ namespace Eto.GtkSharp.Forms.Menu
 			Control.ShowAll();
 		}
 
-		PointF? showLocation;
-
 		public void Show(Control relativeTo, PointF? location)
 		{
 			Prepare();
-			if (location != null)
+			if (location == null)
 			{
-				showLocation = relativeTo?.PointToScreen(location.Value) ?? location;
-				Control.Popup(null, null, PopupMenuPosition, 3u, Gtk.Global.CurrentEventTime);
+				Control.PopupAtPointer(null);
+				return;
 			}
+
+			var rect = GetPopupRect(relativeTo, location.Value, out var window);
+			if (window != null)
+				Control.PopupAtRect(window, rect, Gdk.Gravity.NorthWest, Gdk.Gravity.NorthWest, null);
 			else
-			{
-				showLocation = null;
-				Control.Popup();
-			}
+				Control.PopupAtPointer(null);
 		}
 
-		void PopupMenuPosition(Gtk.Menu menu, out int x, out int y, out bool push_in)
+		static Gdk.Rectangle GetPopupRect(Control relativeTo, PointF location, out Gdk.Window window)
 		{
-			var location = showLocation ?? Mouse.Position;
-			x = (int)location.X;
-			y = (int)location.Y;
-			push_in = false;
+			var widget = relativeTo?.GetContainerWidget();
+			// location is relative to the control, the rect must be relative to a gdk window
+			if (widget?.Toplevel is Gtk.Window toplevel && toplevel.Window != null
+				&& widget.TranslateCoordinates(toplevel, (int)location.X, (int)location.Y, out var x, out var y))
+			{
+				window = toplevel.Window;
+				return new Gdk.Rectangle(x, y, 1, 1);
+			}
+
+			// location is in screen coordinates, so position relative to the active window
+			var screenLocation = relativeTo?.PointToScreen(location) ?? location;
+			var parent = Gtk.Window.ListToplevels().FirstOrDefault(r => r.IsActive && r.Window != null);
+			window = parent?.Window;
+			if (window == null)
+				return new Gdk.Rectangle();
+			window.GetOrigin(out var originX, out var originY);
+			return new Gdk.Rectangle((int)screenLocation.X - originX, (int)screenLocation.Y - originY, 1, 1);
 		}
 
 		void HandleMenuClosed (object sender, EventArgs e)

@@ -152,6 +152,19 @@ namespace Eto.GtkSharp
 			return natural_size;
 		}
 
+		public static Padding GetMargin(this Gtk.Widget widget)
+		{
+			return new Padding(widget.MarginStart, widget.MarginTop, widget.MarginEnd, widget.MarginBottom);
+		}
+
+		public static void SetMargin(this Gtk.Widget widget, Padding padding)
+		{
+			widget.MarginStart = padding.Left;
+			widget.MarginTop = padding.Top;
+			widget.MarginEnd = padding.Right;
+			widget.MarginBottom = padding.Bottom;
+		}
+
 		public static Cairo.Color ToCairo(this Gdk.RGBA color)
 		{
 			return new Cairo.Color(color.Red, color.Green, color.Blue, color.Alpha);
