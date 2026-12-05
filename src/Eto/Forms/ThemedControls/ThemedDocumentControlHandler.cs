@@ -21,19 +21,20 @@ public class ThemedDocumentControlHandler : ThemedContainerHandler<TableLayout, 
 	Panel contentPanel;
 	Font font;
 
-	Color backgroundColor;
-	Color disabledForegroundColor;
-	Color closeBackgroundColor;
-	Color closeHighlightBackgroundColor;
-	Color closeForegroundColor;
-	Color closeHighlightForegroundColor;
-	Color tabBackgroundColor;
-	Color tabHighlightBackgroundColor;
-	Color tabHoverBackgroundColor;
-	Color tabForegroundColor;
-	Color tabHighlightForegroundColor;
-	Color tabHoverForegroundColor;
-	Color unsavedBackgroundColor;
+	// null uses the current theme's color
+	Color? backgroundColor;
+	Color? disabledForegroundColor;
+	Color? closeBackgroundColor;
+	Color? closeHighlightBackgroundColor;
+	Color? closeForegroundColor;
+	Color? closeHighlightForegroundColor;
+	Color? tabBackgroundColor;
+	Color? tabHighlightBackgroundColor;
+	Color? tabHoverBackgroundColor;
+	Color? tabForegroundColor;
+	Color? tabHighlightForegroundColor;
+	Color? tabHoverForegroundColor;
+	Color? unsavedBackgroundColor;
 
 	int closeCornerRadius;
 
@@ -84,7 +85,7 @@ public class ThemedDocumentControlHandler : ThemedContainerHandler<TableLayout, 
 	/// <inheritdoc />
 	public override Color BackgroundColor
 	{
-		get => backgroundColor;
+		get => backgroundColor ?? SystemColors.Control;
 		set
 		{
 			backgroundColor = value;
@@ -98,7 +99,7 @@ public class ThemedDocumentControlHandler : ThemedContainerHandler<TableLayout, 
 	/// <value>The disabled foreground color.</value>
 	public Color DisabledForegroundColor
 	{
-		get { return disabledForegroundColor; }
+		get => disabledForegroundColor ?? SystemColors.DisabledText;
 		set
 		{
 			disabledForegroundColor = value;
@@ -112,7 +113,7 @@ public class ThemedDocumentControlHandler : ThemedContainerHandler<TableLayout, 
 	/// <value>The background color for the close button.</value>
 	public Color CloseBackgroundColor
 	{
-		get { return closeBackgroundColor; }
+		get => closeBackgroundColor ?? SystemColors.Control;
 		set
 		{
 			closeBackgroundColor = value;
@@ -126,7 +127,7 @@ public class ThemedDocumentControlHandler : ThemedContainerHandler<TableLayout, 
 	/// <value>The highlight background color for the close button.</value>
 	public Color CloseHighlightBackgroundColor
 	{
-		get { return closeHighlightBackgroundColor; }
+		get => closeHighlightBackgroundColor ?? SystemColors.Highlight;
 		set
 		{
 			closeHighlightBackgroundColor = value;
@@ -154,7 +155,7 @@ public class ThemedDocumentControlHandler : ThemedContainerHandler<TableLayout, 
 	/// <value>The foreground color for the close button.</value>
 	public Color CloseForegroundColor
 	{
-		get { return closeForegroundColor; }
+		get => closeForegroundColor ?? SystemColors.ControlText;
 		set
 		{
 			closeForegroundColor = value;
@@ -168,7 +169,7 @@ public class ThemedDocumentControlHandler : ThemedContainerHandler<TableLayout, 
 	/// <value>The highlight foreground color for the close button.</value>
 	public Color CloseHighlightForegroundColor
 	{
-		get { return closeHighlightForegroundColor; }
+		get => closeHighlightForegroundColor ?? SystemColors.HighlightText;
 		set
 		{
 			closeHighlightForegroundColor = value;
@@ -182,7 +183,7 @@ public class ThemedDocumentControlHandler : ThemedContainerHandler<TableLayout, 
 	/// <value>The background color for the tab.</value>
 	public Color TabBackgroundColor
 	{
-		get { return tabBackgroundColor; }
+		get => tabBackgroundColor ?? SystemColors.Control;
 		set
 		{
 			tabBackgroundColor = value;
@@ -196,7 +197,7 @@ public class ThemedDocumentControlHandler : ThemedContainerHandler<TableLayout, 
 	/// <value>The highlight background color for the highlighted or selected tab.</value>
 	public Color TabHighlightBackgroundColor
 	{
-		get { return tabHighlightBackgroundColor; }
+		get => tabHighlightBackgroundColor ?? SystemColors.Highlight;
 		set
 		{
 			tabHighlightBackgroundColor = value;
@@ -210,7 +211,7 @@ public class ThemedDocumentControlHandler : ThemedContainerHandler<TableLayout, 
 	/// <value>The background color for the tab under mouse.</value>
 	public Color TabHoverBackgroundColor
 	{
-		get { return tabHoverBackgroundColor; }
+		get => tabHoverBackgroundColor ?? new Color(SystemColors.Highlight, 0.8f);
 		set
 		{
 			tabHoverBackgroundColor = value;
@@ -224,7 +225,7 @@ public class ThemedDocumentControlHandler : ThemedContainerHandler<TableLayout, 
 	/// <value>The foreground color for the tab.</value>
 	public Color TabForegroundColor
 	{
-		get { return tabForegroundColor; }
+		get => tabForegroundColor ?? SystemColors.ControlText;
 		set
 		{
 			tabForegroundColor = value;
@@ -238,7 +239,7 @@ public class ThemedDocumentControlHandler : ThemedContainerHandler<TableLayout, 
 	/// <value>The foreground color for the highlighted or selected tab.</value>
 	public Color TabHighlightForegroundColor
 	{
-		get { return tabHighlightForegroundColor; }
+		get => tabHighlightForegroundColor ?? SystemColors.HighlightText;
 		set
 		{
 			tabHighlightForegroundColor = value;
@@ -252,7 +253,7 @@ public class ThemedDocumentControlHandler : ThemedContainerHandler<TableLayout, 
 	/// <value>The foreground color for the tab under mouse.</value>
 	public Color TabHoverForegroundColor
 	{
-		get { return tabHoverForegroundColor; }
+		get => tabHoverForegroundColor ?? SystemColors.HighlightText;
 		set
 		{
 			tabHoverForegroundColor = value;
@@ -266,7 +267,7 @@ public class ThemedDocumentControlHandler : ThemedContainerHandler<TableLayout, 
 	/// <value>The background color for the unsaved changes indicator.</value>
 	public Color UnsavedBackgroundColor
 	{
-		get { return unsavedBackgroundColor; }
+		get => unsavedBackgroundColor ?? SystemColors.ControlText;
 		set
 		{
 			unsavedBackgroundColor = value;
@@ -301,21 +302,10 @@ public class ThemedDocumentControlHandler : ThemedContainerHandler<TableLayout, 
 		nextPrevWidth = 0;
 		startx = 0;
 		font = SystemFonts.Default();
-		backgroundColor = SystemColors.Control;
-		disabledForegroundColor = SystemColors.DisabledText;
-		closeBackgroundColor = SystemColors.Control;
-		closeHighlightBackgroundColor = SystemColors.Highlight;
-		closeForegroundColor = SystemColors.ControlText;
-		closeHighlightForegroundColor = SystemColors.HighlightText;
-		tabBackgroundColor = SystemColors.Control;
-		tabHighlightBackgroundColor = SystemColors.Highlight;
-		tabHoverBackgroundColor = new Color(SystemColors.Highlight, 0.8f);
-		tabForegroundColor = SystemColors.ControlText;
-		tabHighlightForegroundColor = SystemColors.HighlightText;
-		tabHoverForegroundColor = SystemColors.HighlightText;
-		unsavedBackgroundColor = SystemColors.ControlText;
 
 		tabDrawable = new Drawable();
+		// colors not set explicitly follow the theme
+		tabDrawable.ThemeChanged += (sender, e) => tabDrawable.Invalidate();
 
 		contentPanel = new Panel();
 
