@@ -25,14 +25,15 @@ namespace Eto.WinForms.Forms.Controls
 				{
 					if (!string.IsNullOrEmpty(Text))
 						// fix bug where text will wrap if it has both an image and text
-						size.Width += 3;
+						size.Width += this.LogicalToDeviceUnits(3);
 					else
 						// fix bug with image and no text
-						size.Height += 1;
+						size.Height += this.LogicalToDeviceUnits(1);
 				}
 				if (Image != null)
 				{
-					var imgSize = Image.Size.ToEto() + 8;
+					// the image is already in device pixels
+					var imgSize = Image.Size.ToEto() + this.LogicalToDeviceUnits(8);
 					size.Width = Math.Max(size.Width, imgSize.Width);
 					size.Height = Math.Max(size.Height, imgSize.Height);
 				}
@@ -52,13 +53,35 @@ namespace Eto.WinForms.Forms.Controls
 	{
 		protected abstract Size GetDefaultMinimumSize();
 
-		public override Size? GetDefaultSize(Size availableSize) => Size.Max(MinimumSize, base.GetDefaultSize(availableSize) ?? Size.Empty);
+		public override Size? GetDefaultSize(Size availableSize)
+		{
+			var size = Size.Max(MinimumSize, base.GetDefaultSize(availableSize) ?? Size.Empty);
+			// WinForms doesn't know about an image we draw
+			if (paintsImage)
+				size = Size.Max(size, DeviceUnitsToLogical(nativeImage.Size + new sd.Size(ImageInset * 2, ImageInset * 2)));
+			return size;
+		}
 
 		protected override void Initialize()
 		{
 			base.Initialize();
 			Control.Click += Control_Click;
+			Control.Paint += Control_Paint;
+#if NET9_0_OR_GREATER
+			Control.DpiChangedAfterParent += Control_DpiChangedAfterParent;
+#endif
 		}
+
+#if NET9_0_OR_GREATER
+		void Control_DpiChangedAfterParent(object sender, EventArgs e)
+		{
+			if (Image != null)
+			{
+				SetNativeImage();
+				SetAlign();
+			}
+		}
+#endif
 
 		void Control_Click(object sender, EventArgs e)
 		{
@@ -80,22 +103,115 @@ namespace Eto.WinForms.Forms.Controls
 		public Image Image
 		{
 			get { return Widget.Properties.Get<Image>(Image_Key); }
-			set { Widget.Properties.Set(Image_Key, value, () => Control.Image = value.ToSD()); }
+			set
+			{
+				Widget.Properties.Set(Image_Key, value, () =>
+				{
+					SetNativeImage();
+					SetAlign();
+				});
+			}
 		}
+
+		sd.Image nativeImage;
+		sd.Image disabledImage;
+		bool paintsImage;
+
+		/// <summary>
+		/// Gets the image as shown, in device pixels.
+		/// </summary>
+		protected sd.Image NativeImage => nativeImage;
+
+		/// <summary>
+		/// Gets whether WinForms draws the button, so the handler can draw the image itself when needed.
+		/// </summary>
+		protected virtual bool CanPaintImage => true;
+
+		void SetNativeImage()
+		{
+			var image = Image;
+			// an icon's size is logical and its frames can be any size, e.g. from WithSize(), so ask for the pixels to show
+			nativeImage = image is Icon ? image.ToSD(LogicalToDeviceUnits(image.Size).ToEto()) : image.ToSD();
+			disabledImage = null;
+		}
+
+		int ImageInset => LogicalToDeviceUnits(4);
 
 		void SetAlign()
 		{
-			if (string.IsNullOrEmpty(base.Text))
+			var relation = Control.TextImageRelation;
+			// WinForms keeps the text against an image on the left or top, and doesn't centre the two together, so draw
+			// the image ourselves and pad the text away from its side, which centres the text in the space that's left
+			// an image on its own is centred, as on WPF, which WinForms does itself
+			paintsImage = nativeImage != null && CanPaintImage && relation != swf.TextImageRelation.Overlay && !string.IsNullOrEmpty(Control.Text);
+			Control.Image = paintsImage ? null : nativeImage;
+			Control.ImageAlign = sd.ContentAlignment.MiddleCenter;
+			Control.TextAlign = sd.ContentAlignment.MiddleCenter;
+			if (paintsImage)
 			{
-				if (Control.TextImageRelation == swf.TextImageRelation.ImageBeforeText)
-					Control.ImageAlign = sd.ContentAlignment.MiddleLeft;
-				else if (Control.TextImageRelation == swf.TextImageRelation.TextBeforeImage)
-					Control.ImageAlign = sd.ContentAlignment.MiddleRight;
-				else
-					Control.ImageAlign = sd.ContentAlignment.MiddleCenter;
+				// next to the text this offsets the text by half the image, as the two are centred together
+				var space = ImageNextToText ? ImageInset : ImageInset * 2;
+				var width = nativeImage.Width + space;
+				var height = nativeImage.Height + space;
+				Control.Padding = relation switch
+				{
+					swf.TextImageRelation.ImageBeforeText => new swf.Padding(width, 0, 0, 0),
+					swf.TextImageRelation.TextBeforeImage => new swf.Padding(0, 0, width, 0),
+					swf.TextImageRelation.ImageAboveText => new swf.Padding(0, height, 0, 0),
+					_ => new swf.Padding(0, 0, 0, height)
+				};
 			}
 			else
-				Control.ImageAlign = sd.ContentAlignment.MiddleCenter;
+				Control.Padding = swf.Padding.Empty;
+			Control.Invalidate();
+			InvalidateMeasure();
+			OnImageLayoutChanged();
+		}
+
+		void Control_Paint(object sender, swf.PaintEventArgs e)
+		{
+			if (!paintsImage)
+				return;
+			var image = nativeImage;
+			if (!Control.Enabled)
+				image = disabledImage ??= swf.ToolStripRenderer.CreateDisabledImage(nativeImage);
+			e.Graphics.DrawImage(image, new sd.Rectangle(GetImageLocation(image.Size), image.Size));
+		}
+
+		sd.Point GetImageLocation(sd.Size image)
+		{
+			var size = Control.ClientSize;
+			var inset = ImageInset;
+			var relation = Control.TextImageRelation;
+			var centre = new sd.Point((size.Width - image.Width) / 2, (size.Height - image.Height) / 2);
+			if (ImageNextToText)
+			{
+				// beside the text, which is centred in the button minus the padding
+				var padding = Control.Padding;
+				var text = swf.TextRenderer.MeasureText(Control.Text, Control.Font);
+				var textCentre = new sd.Point((padding.Left + size.Width - padding.Right) / 2, (padding.Top + size.Height - padding.Bottom) / 2);
+				return relation switch
+				{
+					swf.TextImageRelation.ImageBeforeText => new sd.Point(textCentre.X - text.Width / 2 - inset - image.Width, centre.Y),
+					swf.TextImageRelation.TextBeforeImage => new sd.Point(textCentre.X + (text.Width + 1) / 2 + inset, centre.Y),
+					swf.TextImageRelation.ImageAboveText => new sd.Point(centre.X, textCentre.Y - text.Height / 2 - inset - image.Height),
+					_ => new sd.Point(centre.X, textCentre.Y + (text.Height + 1) / 2 + inset)
+				};
+			}
+			return relation switch
+			{
+				swf.TextImageRelation.ImageBeforeText => new sd.Point(inset, centre.Y),
+				swf.TextImageRelation.TextBeforeImage => new sd.Point(size.Width - inset - image.Width, centre.Y),
+				swf.TextImageRelation.ImageAboveText => new sd.Point(centre.X, inset),
+				_ => new sd.Point(centre.X, size.Height - inset - image.Height)
+			};
+		}
+
+		/// <summary>
+		/// Called when the image, its position or the text changes.
+		/// </summary>
+		protected virtual void OnImageLayoutChanged()
+		{
 		}
 
 		public ButtonImagePosition ImagePosition
@@ -112,9 +228,8 @@ namespace Eto.WinForms.Forms.Controls
 
 		public bool ImageNextToText
 		{
-			// WinForms always splits the button into an image region at the edge and centers the text in what's left
 			get { return Widget.Properties.Get<bool>(ImageNextToText_Key); }
-			set { Widget.Properties.Set(ImageNextToText_Key, value); }
+			set { Widget.Properties.Set(ImageNextToText_Key, value, SetAlign); }
 		}
 
 		static readonly object MinimumSize_Key = new object();

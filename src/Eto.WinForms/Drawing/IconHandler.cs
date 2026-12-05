@@ -193,8 +193,20 @@ namespace Eto.WinForms.Drawing
 				size = Size.Ceiling((SizeF)imageSize * minScale);
 			}
 			var frame = Widget.GetFrame(1, size);
-			return frame.Bitmap.ToSD();
+			if (size == null || size.Value.Width <= 0 || size.Value.Height <= 0 || frame.PixelSize == size.Value)
+				return frame.Bitmap.ToSD();
+
+			// frames are usually larger than asked for, e.g. from WithSize(), so give callers the pixels they asked for
+			_cachedSizedImages ??= new Dictionary<Size, sd.Image>();
+			if (!_cachedSizedImages.TryGetValue(size.Value, out var image))
+			{
+				image = frame.Bitmap.ToSD(size);
+				_cachedSizedImages[size.Value] = image;
+			}
+			return image;
 		}
+
+		Dictionary<Size, sd.Image> _cachedSizedImages;
 
 
 		public void DrawImage(GraphicsHandler graphics, RectangleF source, RectangleF destination)
