@@ -89,6 +89,8 @@ namespace Eto.GtkSharp.Forms
 		Point? initialLocation;
 		Size minimumSize;
 		WindowState state;
+		// Wayland has no minimized state, so GDK never reports that the window was minimized
+		bool waylandMinimized;
 		WindowStyle style;
 		bool topmost;
 		bool resizable;
@@ -376,7 +378,7 @@ namespace Eto.GtkSharp.Forms
 
 				if (Widget.Loaded)
 				{
-					var diff = WindowDecorationSize;
+					var diff = ResizeDecorationSize;
 					Control.Resize(value.Width - diff.Width, value.Height - diff.Height);
 				}
 				else
@@ -449,7 +451,7 @@ namespace Eto.GtkSharp.Forms
 			}
 			else
 			{
-				size = UserPreferredSize - WindowDecorationSize;
+				size = UserPreferredSize - ResizeDecorationSize;
 			}
 
 			if (size.Width > 0 || size.Height > 0)
@@ -599,6 +601,10 @@ namespace Eto.GtkSharp.Forms
 				var handler = Handler;
 				if (handler == null)
 					return;
+				// the window is focused again once the user restores it
+				var focused = args.Event.ChangedMask.HasFlag(Gdk.WindowState.Focused) && args.Event.NewWindowState.HasFlag(Gdk.WindowState.Focused);
+				if (handler.waylandMinimized && focused)
+					handler.waylandMinimized = false;
 				var windowState = handler.WindowState;
 				if (SkipMaximizedState && windowState != WindowState.FullScreen)
 				{
@@ -607,10 +613,16 @@ namespace Eto.GtkSharp.Forms
 						return;
 				}
 
-				if (windowState != OldState)
+				UpdateState(windowState);
+			}
+
+			internal void UpdateState(WindowState windowState)
+			{
+				var handler = Handler;
+				if (handler != null && windowState != OldState)
 				{
 					OldState = windowState;
-					Handler.Callback.OnWindowStateChanged(Handler.Widget, EventArgs.Empty);
+					handler.Callback.OnWindowStateChanged(handler.Widget, EventArgs.Empty);
 				}
 			}
 
@@ -962,6 +974,8 @@ namespace Eto.GtkSharp.Forms
 				var gdkWindow = Control.GetWindow();
 				if (gdkWindow == null)
 					return state;
+				if (waylandMinimized)
+					return WindowState.Minimized;
 
 				// GTK keeps the full screen flag while minimized
 				if (gdkWindow.State.HasFlag(Gdk.WindowState.Iconified))
@@ -974,6 +988,13 @@ namespace Eto.GtkSharp.Forms
 			}
 			set
 			{
+				if (waylandMinimized)
+				{
+					if (value == WindowState.Minimized)
+						return;
+					waylandMinimized = false;
+					Control.Present();
+				}
 				if (WindowState != value)
 				{
 					state = value;
@@ -1005,6 +1026,7 @@ namespace Eto.GtkSharp.Forms
 							break;
 						case WindowState.Minimized:
 							Control.Iconify();
+							waylandMinimized = IsWaylandDisplay && gdkWindow != null;
 							break;
 						case WindowState.Normal:
 							if (gdkWindow != null)
@@ -1033,6 +1055,10 @@ namespace Eto.GtkSharp.Forms
 							break;
 					}
 				}
+				// GDK won't report a state change when minimizing on Wayland, or when restoring to the state
+				// it still has, so raise it here
+				if (Control.GetWindow() != null && WindowState == value)
+					Connector.UpdateState(value);
 			}
 		}
 
@@ -1186,6 +1212,26 @@ namespace Eto.GtkSharp.Forms
 				if (allocationSize.Width <= 1 || allocationSize.Height <= 1)
 					return Size.Empty;
 				return window.FrameExtents.Size.ToEto() - allocationSize;
+			}
+		}
+
+		/// <summary>
+		/// Size of the decorations around the size given to <see cref="Gtk.Window.Resize"/>, which unlike the window's
+		/// allocation excludes client side decorations (the titlebar and shadow).
+		/// </summary>
+		Size ResizeDecorationSize
+		{
+			get
+			{
+				PrepareForMeasure();
+
+				var window = Control.GetWindow();
+				if (window == null)
+					return Size.Empty;
+				Control.GetSize(out var width, out var height);
+				if (width <= 1 || height <= 1)
+					return Size.Empty;
+				return window.FrameExtents.Size.ToEto() - new Size(width, height);
 			}
 		}
 
