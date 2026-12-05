@@ -623,10 +623,25 @@ namespace Eto.WinForms.Forms
 				case Eto.Forms.Control.EnabledChangedEvent:
 					Control.EnabledChanged += Control_EnabledChanged;
 					break;
+				case Eto.Forms.Control.ThemeChangedEvent:
+					if (needsThemeChanged)
+						return;
+					needsThemeChanged = true;
+					// only while loaded, so the application doesn't keep unloaded controls alive
+					if (Widget.Loaded && Application.Instance is Application app)
+						app.ThemeChanged += Application_ThemeChanged;
+					break;
 				default:
 					base.AttachEvent(id);
 					break;
 			}
+		}
+
+		bool needsThemeChanged;
+
+		void Application_ThemeChanged(object sender, EventArgs e)
+		{
+			Callback.OnThemeChanged(Widget, EventArgs.Empty);
 		}
 
 		private void Control_EnabledChanged(object sender, EventArgs e)
@@ -913,6 +928,13 @@ namespace Eto.WinForms.Forms
 		{
 			SetMinimumSize(Size.Empty);
 
+			if (needsThemeChanged && Application.Instance is Application app)
+			{
+				// so loading again without unloading doesn't raise it twice
+				app.ThemeChanged -= Application_ThemeChanged;
+				app.ThemeChanged += Application_ThemeChanged;
+			}
+
 			if (Widget.VisualParent?.Loaded != false && !(Widget is Window))
 			{
 				// adding dynamically or loading without a parent (e.g. embedding into a native app)
@@ -944,6 +966,8 @@ namespace Eto.WinForms.Forms
 
 		public virtual void OnUnLoad(EventArgs e)
 		{
+			if (needsThemeChanged && Application.Instance is Application app)
+				app.ThemeChanged -= Application_ThemeChanged;
 		}
 
 		public virtual void BeforeAddControl(bool top = true)

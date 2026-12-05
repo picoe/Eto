@@ -459,6 +459,9 @@ public class ThemedControlHandler<TControl, TWidget, TCallback> : WidgetHandler<
 			case Eto.Forms.Control.EnabledChangedEvent:
 				Control.EnabledChanged += (s, e) => Callback.OnEnabledChanged(Widget, e);
 				break;
+			case Eto.Forms.Control.ThemeChangedEvent:
+				Control.ThemeChanged += (s, e) => Callback.OnThemeChanged(Widget, e);
+				break;
 			default:
 				base.AttachEvent(id);
 				break;
