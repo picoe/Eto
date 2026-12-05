@@ -27,6 +27,18 @@
 			Widget.TextChanging += (sender, e) => e.Cancel = ReadOnly;
 		}
 
+		public override bool ShowBorder
+		{
+			get => base.ShowBorder;
+			set
+			{
+				base.ShowBorder = value;
+#if GTK3
+				Control.SetFlatSpinButtonPadding(!value);
+#endif
+			}
+		}
+
 		static object ReadOnly_Key = new object();
 
 		public override bool ReadOnly
