@@ -15,6 +15,15 @@ namespace Eto.GtkSharp.Forms
 		Window.ICallback Callback { get; }
 	}
 
+	interface IGtkOwnedWindow
+	{
+		// raises Closing on the window and the windows it owns, returning false if any cancelled
+		bool RaiseClosing();
+
+		// closes the window and the windows it owns after their owner's Closing was not cancelled
+		void CloseFromOwner();
+	}
+
 	public class GtkShrinkableVBox : Gtk.Box
 	{
 		public bool Resizable { get; set; }
@@ -69,7 +78,7 @@ namespace Eto.GtkSharp.Forms
 		internal static readonly object ShowShadow_Key = new object();
 	}
 
-	public abstract class GtkWindow<TControl, TWidget, TCallback> : GtkPanel<TControl, TWidget, TCallback>, Window.IHandler, IGtkWindow
+	public abstract class GtkWindow<TControl, TWidget, TCallback> : GtkPanel<TControl, TWidget, TCallback>, Window.IHandler, IGtkWindow, IGtkOwnedWindow
 		where TControl : Gtk.Window
 		where TWidget : Window
 		where TCallback : Window.ICallback
@@ -788,12 +797,63 @@ namespace Eto.GtkSharp.Forms
 		public bool CloseWindow(Action<CancelEventArgs> closing = null)
 		{
 			var args = new CancelEventArgs();
-			Callback.OnClosing(Widget, args);
+			var owned = GetOwnedWindows();
+			RaiseClosing(owned, args);
 			if (!args.Cancel)
 				closing?.Invoke(args);
 			if (!args.Cancel)
-				Callback.OnClosed(Widget, EventArgs.Empty);
+				RaiseClosed(owned);
 			return !args.Cancel;
+		}
+
+		// GTK leaves owned windows open when their owner closes, so they are closed with it like WinForms does:
+		// owned windows are asked first and any of them can cancel, then they close before their owner.
+		List<IGtkOwnedWindow> GetOwnedWindows()
+		{
+			return Application.Instance.Windows
+				.Where(r => ReferenceEquals(r.Owner, Widget) && r.Loaded)
+				.Select(r => r.Handler)
+				.OfType<IGtkOwnedWindow>()
+				.Reverse()
+				.ToList();
+		}
+
+		void RaiseClosing(List<IGtkOwnedWindow> owned, CancelEventArgs args)
+		{
+			foreach (var window in owned)
+			{
+				if (!window.RaiseClosing())
+				{
+					args.Cancel = true;
+					break;
+				}
+			}
+			// still raised when an owned window cancelled, as WinForms does
+			Callback.OnClosing(Widget, args);
+		}
+
+		void RaiseClosed(List<IGtkOwnedWindow> owned)
+		{
+			foreach (var window in owned)
+				window.CloseFromOwner();
+			Callback.OnClosed(Widget, EventArgs.Empty);
+		}
+
+		bool IGtkOwnedWindow.RaiseClosing()
+		{
+			var args = new CancelEventArgs();
+			RaiseClosing(GetOwnedWindows(), args);
+			return !args.Cancel;
+		}
+
+		void IGtkOwnedWindow.CloseFromOwner()
+		{
+			if (!Widget.Loaded)
+				return;
+			RaiseClosed(GetOwnedWindows());
+			Control.Hide();
+			Control.Unrealize();
+			WasClosed = true;
 		}
 
 		static readonly object WasClosedKey = new object();
