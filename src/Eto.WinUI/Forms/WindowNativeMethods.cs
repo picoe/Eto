@@ -72,6 +72,18 @@ static class WindowNativeMethods
 
 	public const int WM_GETMINMAXINFO = 0x0024;
 	public const int WM_NCDESTROY = 0x0082;
+	public const int WM_SETICON = 0x0080;
+	public const int WM_DPICHANGED = 0x02E0;
+	public const int ICON_SMALL = 0;
+	public const int ICON_BIG = 1;
+	public const int SM_CXICON = 11;
+	public const int SM_CXSMICON = 49;
+
+	[DllImport("user32.dll")]
+	public static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+	[DllImport("user32.dll")]
+	public static extern int GetSystemMetricsForDpi(int nIndex, uint dpi);
 
 	[StructLayout(LayoutKind.Sequential)]
 	public struct POINT

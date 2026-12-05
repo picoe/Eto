@@ -140,9 +140,50 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 
 	public Icon Icon
 	{
-		// WinUI only takes an .ico file or HICON for the window icon
-		get => _icon!;
-		set => _icon = value;
+		// windows without an icon show the application's, as they do with WPF
+		get => (_icon ?? s_applicationIcon.Value)!;
+		set
+		{
+			_icon = value;
+			SetNativeIcon();
+		}
+	}
+
+	static readonly Lazy<Icon?> s_applicationIcon = new(() => Application.Instance?.Icon);
+
+	IntPtr _smallIcon;
+	IntPtr _bigIcon;
+
+	// AppWindow.SetIcon uses one image for both sizes, so set each one made at the size Windows shows it
+	void SetNativeIcon()
+	{
+		// icons made after the window is destroyed would never be freed
+		if (_closed)
+			return;
+		var hwnd = NativeHandle;
+		if (hwnd == IntPtr.Zero)
+			return;
+		var dpi = WindowNativeMethods.GetDpiForWindow(hwnd);
+		var smallSize = WindowNativeMethods.GetSystemMetricsForDpi(WindowNativeMethods.SM_CXSMICON, dpi);
+		var bigSize = WindowNativeMethods.GetSystemMetricsForDpi(WindowNativeMethods.SM_CXICON, dpi);
+		var icon = Icon;
+		var small = icon != null ? WinUIIconHelper.CreateIcon(icon, smallSize) : IntPtr.Zero;
+		var big = icon != null ? WinUIIconHelper.CreateIcon(icon, bigSize) : IntPtr.Zero;
+
+		WindowNativeMethods.SendMessage(hwnd, WindowNativeMethods.WM_SETICON, (IntPtr)WindowNativeMethods.ICON_SMALL, small);
+		WindowNativeMethods.SendMessage(hwnd, WindowNativeMethods.WM_SETICON, (IntPtr)WindowNativeMethods.ICON_BIG, big);
+		DestroyNativeIcons();
+		_smallIcon = small;
+		_bigIcon = big;
+	}
+
+	void DestroyNativeIcons()
+	{
+		if (_smallIcon != IntPtr.Zero)
+			ShellNative.DestroyIcon(_smallIcon);
+		if (_bigIcon != IntPtr.Zero)
+			ShellNative.DestroyIcon(_bigIcon);
+		_smallIcon = _bigIcon = IntPtr.Zero;
 	}
 
 	public bool Resizable
@@ -684,6 +725,8 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 		Control.Content = _root;
 		ApplicationHandler.ApplyTheme(this, ApplicationHandler.ElementTheme);
 
+		SetNativeIcon();
+
 		var handle = GCHandle.Alloc(this, GCHandleType.Weak);
 		WindowNativeMethods.SetWindowSubclass(NativeHandle, s_subclassProc, UIntPtr.Zero, GCHandle.ToIntPtr(handle));
 	}
@@ -705,8 +748,15 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 			info.ptMinTrackSize.Y = Math.Max(1, (int)Math.Round(minimum.Height * scale));
 			Marshal.StructureToPtr(info, lParam, false);
 		}
+		else if (msg == WindowNativeMethods.WM_DPICHANGED && handle.Target is WinUIWindow<TControl, TWidget, TCallback> dpiWindow)
+		{
+			// the icon sizes change with the dpi
+			dpiWindow.SetNativeIcon();
+		}
 		else if (msg == WindowNativeMethods.WM_NCDESTROY)
 		{
+			if (handle.Target is WinUIWindow<TControl, TWidget, TCallback> destroyedWindow)
+				destroyedWindow.DestroyNativeIcons();
 			WindowNativeMethods.RemoveWindowSubclass(hwnd, s_subclassProc, id);
 			handle.Free();
 		}
