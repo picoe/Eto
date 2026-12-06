@@ -294,17 +294,13 @@ namespace Eto.GtkSharp.Drawing
 				SetStart((float)xs, (float)ys);
 
 				Context.Save();
-				Context.Translate(x + width / 2, y + height / 2);
-				double radius = Math.Max(width / 2.0, height / 2.0);
-				if (width > height)
-					Context.Scale(1.0, height / width);
-				else
-					Context.Scale(width / height, 1.0);
-
-				if (sweepAngle < 0)
-					Context.ArcNegative(0, 0, radius, Conversions.DegreesToRadians(startAngle), Conversions.DegreesToRadians(startAngle + sweepAngle));
-				else
-					Context.Arc(0, 0, radius, Conversions.DegreesToRadians(startAngle), Conversions.DegreesToRadians(startAngle + sweepAngle));
+				if (Context.BeginArc(x, y, width, height, out var radius))
+				{
+					if (sweepAngle < 0)
+						Context.ArcNegative(0, 0, radius, Conversions.DegreesToRadians(startAngle), Conversions.DegreesToRadians(startAngle + sweepAngle));
+					else
+						Context.Arc(0, 0, radius, Conversions.DegreesToRadians(startAngle), Conversions.DegreesToRadians(startAngle + sweepAngle));
+				}
 				Context.Restore();
 			}
 
@@ -369,13 +365,8 @@ namespace Eto.GtkSharp.Drawing
 
 				Context.NewSubPath();
 				Context.Save();
-				Context.Translate(x + width / 2, y + height / 2);
-				double radius = Math.Max(width / 2.0, height / 2.0);
-				if (width > height)
-					Context.Scale(1.0, height / width);
-				else
-					Context.Scale(width / height, 1.0);
-				Context.Arc(0, 0, radius, 0, 2 * Math.PI);
+				if (Context.BeginArc(x, y, width, height, out var radius))
+					Context.Arc(0, 0, radius, 0, 2 * Math.PI);
 				Context.Restore();
 				ResetStart();
 			}
