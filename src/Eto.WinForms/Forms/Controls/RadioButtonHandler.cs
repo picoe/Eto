@@ -7,6 +7,33 @@ namespace Eto.WinForms.Forms.Controls
 
 		public class EtoRadioButton : swf.RadioButton
 		{
+			bool entering;
+
+			protected override void OnEnter(EventArgs e)
+			{
+				entering = true;
+				try
+				{
+					base.OnEnter(e);
+				}
+				finally
+				{
+					entering = false;
+				}
+			}
+
+			protected override void OnClick(EventArgs e)
+			{
+				// WinForms clicks a radio button whenever it gets focus without the mouse or Tab, e.g. when
+				// its form is shown or reactivated; only arrow key navigation should select it that way.
+				if (entering && !IsArrowKeyDown)
+					return;
+				base.OnClick(e);
+			}
+
+			static bool IsArrowKeyDown =>
+				Win32.IsKeyDown(swf.Keys.Left) || Win32.IsKeyDown(swf.Keys.Right)
+				|| Win32.IsKeyDown(swf.Keys.Up) || Win32.IsKeyDown(swf.Keys.Down);
 		}
 
 		public RadioButtonHandler()

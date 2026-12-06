@@ -96,8 +96,6 @@ namespace Eto.Test.UnitTests.Forms.Controls
 			yield return new ImageSizeTestCase(() => logo().WithSize(16, 16), new Size(16, 16), () => logo().WithSize(32, 32), new Size(32, 32));
 			yield return new ImageSizeTestCase(() => logo().WithSize(32, 32), new Size(32, 32), null, zeroSize);
 			yield return new ImageSizeTestCase(() => image(), () => image().Size, () => image().WithSize(32, 32), () => new Size(32, 32));
-			if (Platform.Instance.IsWinForms)
-				zeroSize = new Size(1, 1); // what the? Can't figure out how not to do this.. Not detrimental though.
 			yield return new ImageSizeTestCase(null, zeroSize, () => logo().WithSize(32, 32), new Size(32, 32));
 		}
 

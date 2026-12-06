@@ -20,7 +20,7 @@ namespace Eto.WinForms.Forms
 				MinimizeBox = false
 			};
 
-			panelContent = new swf.Panel
+			panelContent = new ContentPanel(this)
 			{
 				Dock = swf.DockStyle.Fill,
 				AutoSize = true,
@@ -73,10 +73,32 @@ namespace Eto.WinForms.Forms
         {
             ReloadButtons();
 			var owner = Widget.Owner;
-			if (owner != null && !owner.HasFocus)
-				owner.Focus();
-
-            Control.ShowDialog();
+			if (owner != null)
+			{
+				if (!owner.HasFocus)
+					owner.Focus();
+				Control.ShowDialog();
+			}
+			else
+			{
+				// given no owner, WinForms uses the active window, which would close the dialog along with it,
+				// so show it unowned but still centered on that window, once it has been sized
+				EventHandler center = null;
+				var centerParent = Control.StartPosition == swf.FormStartPosition.CenterParent;
+				if (centerParent)
+				{
+					var area = swf.Form.ActiveForm?.Bounds ?? swf.Screen.FromPoint(swf.Cursor.Position).WorkingArea;
+					center = (sender, e) => CenterOn(area);
+					Control.StartPosition = swf.FormStartPosition.Manual;
+					Control.Load += center;
+				}
+				Control.ShowDialog(NoOwner.Instance);
+				if (centerParent)
+				{
+					Control.Load -= center;
+					Control.StartPosition = swf.FormStartPosition.CenterParent;
+				}
+			}
 			Control.Owner = null; // without this, the dialog is still active as part of the owner form
 
             ClearButtons();
@@ -96,6 +118,24 @@ namespace Eto.WinForms.Forms
 				AbortButton.PerformClick();
 				e.Handled = true;
 			}
+		}
+
+		void CenterOn(sd.Rectangle area)
+		{
+			var size = Control.Size;
+			var screen = swf.Screen.FromRectangle(area).WorkingArea;
+			var x = area.X + (area.Width - size.Width) / 2;
+			var y = area.Y + (area.Height - size.Height) / 2;
+			Control.Location = new sd.Point(
+				Math.Max(screen.X, Math.Min(x, screen.Right - size.Width)),
+				Math.Max(screen.Y, Math.Min(y, screen.Bottom - size.Height)));
+		}
+
+		sealed class NoOwner : swf.IWin32Window
+		{
+			public static readonly NoOwner Instance = new NoOwner();
+
+			public IntPtr Handle => IntPtr.Zero;
 		}
 
 		public Task ShowModalAsync()

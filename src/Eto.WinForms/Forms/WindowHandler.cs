@@ -160,7 +160,7 @@ namespace Eto.WinForms.Forms
 			Control.KeyPreview = !ApplicationHandler.BubbleKeyEvents;
 			Control.FormBorderStyle = DefaultWindowStyle;
 			resizable = Control.FormBorderStyle.IsResizable();
-			content = new swf.Panel
+			content = new ContentPanel(this)
 			{
 				AutoSize = true,
 				AutoSizeMode = swf.AutoSizeMode.GrowAndShrink,
@@ -190,6 +190,64 @@ namespace Eto.WinForms.Forms
 			base.Initialize();
 		}
 
+		/// <summary>
+		/// Holds the window's content, sizing to it the way Eto measures it.
+		/// </summary>
+		/// <remarks>
+		/// WinForms only measures a docked child that auto sizes, which a control with a size set by the user doesn't.
+		/// </remarks>
+		protected class ContentPanel : swf.Panel
+		{
+			readonly WindowHandler<TControl, TWidget, TCallback> handler;
+
+			readonly swf.Layout.LayoutEngine contentLayout = new WindowsControl.ContentLayoutEngine();
+
+			public ContentPanel(WindowHandler<TControl, TWidget, TCallback> handler) => this.handler = handler;
+
+			public override swf.Layout.LayoutEngine LayoutEngine => handler?.ContainerContentControl == this ? contentLayout : base.LayoutEngine;
+
+			public override sd.Size GetPreferredSize(sd.Size proposedSize)
+			{
+				var size = (handler.ContainerContentControl == this ? handler.GetContentPreferredSize() : null) ?? base.GetPreferredSize(proposedSize);
+				if (MaximumSize.Width > 0)
+					size.Width = Math.Min(size.Width, MaximumSize.Width);
+				if (MaximumSize.Height > 0)
+					size.Height = Math.Min(size.Height, MaximumSize.Height);
+				return new sd.Size(Math.Max(size.Width, MinimumSize.Width), Math.Max(size.Height, MinimumSize.Height));
+			}
+		}
+
+		sd.Size? GetContentPreferredSize()
+		{
+			var contentHandler = Widget?.Content.GetWindowsHandler();
+			if (contentHandler == null || content == null)
+				return null;
+			var padding = ContainerContentControl.Padding.Size;
+			// a width set by the user is kept, so measure the content to fit it, e.g. so labels wrap
+			var width = GetClientWidthSet();
+			var available = Size.Empty;
+			if (width != null)
+				available.Width = Math.Max(1, DeviceUnitsToLogical(width.Value - padding.Width));
+			var size = LogicalToDeviceUnits(contentHandler.GetPreferredSize(available)) + padding;
+			if (width != null)
+				size.Width = width.Value;
+			return size;
+		}
+
+		int? GetClientWidthSet()
+		{
+			if (!clientWidthSet)
+				return null;
+			// a client size set before loading is held by our minimum and maximum size
+			if (content.MaximumSize.Width > 0)
+				return content.MaximumSize.Width;
+			// until loaded it can be held to the minimum size of a border it no longer has, see Control_Load
+			var userWidth = UserPreferredSize.Width;
+			if (!Widget.Loaded && userWidth >= 0)
+				return LogicalToDeviceUnits(userWidth) - (Control.Width - Control.ClientSize.Width);
+			return Control.ClientSize.Width;
+		}
+
 		void Control_Load(object sender, EventArgs e)
 		{
 			// ensure we auto size to the content
@@ -204,7 +262,13 @@ namespace Eto.WinForms.Forms
 				ContainerContentControl.MinimumSize = LogicalToDeviceUnits(min);
 			}
 			// turn off auto sizing so user can then resize the forms
+			// windows holds a window to the minimum size of one with a border when it's sized or created, even when
+			// it no longer has one, and auto sizing only grows, so apply the size it should be now
 			var size = Control.Size;
+			var autoSize = Control.AutoSize ? Control.PreferredSize : size;
+			var userSize = UserPreferredSize;
+			size.Width = userSize.Width >= 0 ? LogicalToDeviceUnits(userSize.Width) : autoSize.Width;
+			size.Height = userSize.Height >= 0 ? LogicalToDeviceUnits(userSize.Height) : autoSize.Height;
 			Control.AutoSize = false;
 			Control.Size = size;
 			content.MinimumSize = content.MaximumSize = sd.Size.Empty;
@@ -411,6 +475,17 @@ namespace Eto.WinForms.Forms
 
 		private void Control_FormClosing(object sender, swf.FormClosingEventArgs e)
 		{
+			if (e.CloseReason == swf.CloseReason.FormOwnerClosing)
+			{
+				// WinForms never raises FormClosed for owned forms, so close once the owner has (and like Wpf, without letting it cancel the owner)
+				if (Control.Owner is swf.Form owner)
+				{
+					owner.FormClosed -= Owner_FormClosed;
+					owner.FormClosed += Owner_FormClosed;
+				}
+				return;
+			}
+
 			IsClosing = true;
 			var args = new CancelEventArgs(e.Cancel);
 			Callback.OnClosing(Widget, args);
@@ -523,12 +598,28 @@ namespace Eto.WinForms.Forms
 			}
 		}
 
+		bool closeableHooked;
+
 		void SetSystemMenu()
 		{
 			var useSystemMenu = Closeable || Minimizable || Maximizable;
 			Control.ControlBox = useSystemMenu;
-			
-			var sysMenu = Win32.GetSystemMenu(NativeHandle, false);
+
+			// a new handle gets a fresh system menu
+			if (!Closeable && !closeableHooked)
+			{
+				closeableHooked = true;
+				Control.HandleCreated += (sender, e) => SetCloseMenuItem();
+			}
+
+			// creating the handle here would keep a window that's never shown alive
+			if (Control.IsHandleCreated)
+				SetCloseMenuItem();
+		}
+
+		void SetCloseMenuItem()
+		{
+			var sysMenu = Win32.GetSystemMenu(Control.Handle, false);
 			if (sysMenu != IntPtr.Zero)
 			{
 				var closeFlags = Closeable ? Win32.MF.BYCOMMAND : Win32.MF.GRAYED;
@@ -579,6 +670,13 @@ namespace Eto.WinForms.Forms
 				}
 				toolbarHolder.ResumeLayout();
 			}
+		}
+
+		void Owner_FormClosed(object sender, swf.FormClosedEventArgs e)
+		{
+			((swf.Form)sender).FormClosed -= Owner_FormClosed;
+			if (ReferenceEquals(Control.Owner, sender) && Control.IsHandleCreated && !Control.IsDisposed)
+				Close();
 		}
 
 		public void Close()

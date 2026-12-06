@@ -5,6 +5,8 @@ namespace Eto.WinForms.Forms.Controls
 	{
 		public static int INDENT_WIDTH = 16;
 		ITreeGridItem lastSelected;
+		bool handlesSelectedItemChanged;
+		int suppressSelectedItemChanged;
 
 		swf.VisualStyles.VisualStyleRenderer openRenderer;
 		swf.VisualStyles.VisualStyleRenderer closedRenderer;
@@ -80,14 +82,12 @@ namespace Eto.WinForms.Forms.Controls
 					controller.Collapsed += (sender, e) => Callback.OnCollapsed(Widget, e);
 					break;
 				case TreeGridView.SelectedItemChangedEvent:
+					handlesSelectedItemChanged = true;
+					lastSelected = SelectedItem;
 					Control.SelectionChanged += (sender, e) =>
 					{
-						var item = this.SelectedItem;
-						if (!object.ReferenceEquals(lastSelected, item))
-						{
-							Callback.OnSelectedItemChanged(Widget, EventArgs.Empty);
-							lastSelected = item;
-						}
+						if (suppressSelectedItemChanged == 0)
+							CheckSelectedItemChanged();
 					};
 					break;
 				default:
@@ -365,6 +365,8 @@ namespace Eto.WinForms.Forms.Controls
 		{
 			var selectedItems = SelectedItems.OfType<ITreeGridItem>().ToList();
 			SupressSelectionChanged++;
+			// rows are cleared and reselected, so only report the item if it ends up different
+			suppressSelectedItemChanged++;
 			controller.ReloadData();
 			UnselectAll();
 			bool selectionChanged = false;
@@ -379,6 +381,19 @@ namespace Eto.WinForms.Forms.Controls
 			if (selectionChanged)
 				Callback.OnSelectionChanged(Widget, EventArgs.Empty);
 			SupressSelectionChanged--;
+			suppressSelectedItemChanged--;
+			if (suppressSelectedItemChanged == 0 && handlesSelectedItemChanged)
+				CheckSelectedItemChanged();
+		}
+
+		void CheckSelectedItemChanged()
+		{
+			var item = SelectedItem;
+			if (!ReferenceEquals(lastSelected, item))
+			{
+				lastSelected = item;
+				Callback.OnSelectedItemChanged(Widget, EventArgs.Empty);
+			}
 		}
 
 		public void ReloadItem(ITreeGridItem item, bool reloadChildren)

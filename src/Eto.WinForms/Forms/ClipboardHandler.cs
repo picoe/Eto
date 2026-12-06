@@ -67,33 +67,54 @@ namespace Eto.WinForms.Forms
 			}
 		}
 
-		protected override bool InnerContainsFileDropList => swf.Clipboard.ContainsFileDropList();
+		const int CLIPBRD_E_CANT_OPEN = unchecked((int)0x800401D0);
 
-		protected override StringCollection InnerGetFileDropList() => swf.Clipboard.GetFileDropList();
+		// Apps that read the clipboard as it changes (clipboard managers, VM clipboard sync) can hold it open while they wait
+		// for this thread to render the data we put on it, so let them in before each access, and retry if it's still locked.
+		static T Access<T>(Func<T> action)
+		{
+			for (int attempt = 0; ; attempt++)
+			{
+				Win32.ProcessSentMessages();
+				try
+				{
+					return action();
+				}
+				catch (ExternalException ex) when (ex.ErrorCode == CLIPBRD_E_CANT_OPEN && attempt < 3)
+				{
+				}
+			}
+		}
 
-		public override bool ContainsText => swf.Clipboard.ContainsText();
+		static void Access(Action action) => Access(() => { action(); return true; });
 
-		public override bool ContainsHtml => swf.Clipboard.ContainsText(swf.TextDataFormat.Html);
+		protected override bool InnerContainsFileDropList => Access(swf.Clipboard.ContainsFileDropList);
 
-		protected override bool InnerContainsImage => swf.Clipboard.ContainsImage();
+		protected override StringCollection InnerGetFileDropList() => Access(swf.Clipboard.GetFileDropList);
 
-		public override string[] Types => swf.Clipboard.GetDataObject()?.GetFormats();
+		public override bool ContainsText => Access(() => swf.Clipboard.ContainsText());
+
+		public override bool ContainsHtml => Access(() => swf.Clipboard.ContainsText(swf.TextDataFormat.Html));
+
+		protected override bool InnerContainsImage => Access(swf.Clipboard.ContainsImage);
+
+		public override string[] Types => Access(() => swf.Clipboard.GetDataObject()?.GetFormats());
 
 		public override string Html
 		{
 			set => base.Html = value;
-			get => swf.Clipboard.ContainsText(swf.TextDataFormat.Html) ? swf.Clipboard.GetText(swf.TextDataFormat.Html)?.TrimEnd('\0') : null;
+			get => Access(() => swf.Clipboard.ContainsText(swf.TextDataFormat.Html) ? swf.Clipboard.GetText(swf.TextDataFormat.Html)?.TrimEnd('\0') : null);
 		}
 
 		public override string Text
 		{
 			set => base.Text = value;
-			get => swf.Clipboard.ContainsText() ? swf.Clipboard.GetText() : null;
+			get => Access(() => swf.Clipboard.ContainsText() ? swf.Clipboard.GetText() : null);
 		}
 
 		public DataObject DataObject
 		{
-			get => swf.Clipboard.GetDataObject().ToEto();
+			get => Access(swf.Clipboard.GetDataObject).ToEto();
 			set
 			{
 				Control = value.ToSwf();
@@ -101,24 +122,24 @@ namespace Eto.WinForms.Forms
 			}
 		}
 
-		protected override sd.Image InnerGetImage() => swf.Clipboard.GetImage();
+		protected override sd.Image InnerGetImage() => Access(swf.Clipboard.GetImage);
 
 		protected override object InnerGetData(string type)
 		{
 #pragma warning disable WFDEV005
-			return swf.Clipboard.GetData(type);
+			return Access(() => swf.Clipboard.GetData(type));
 #pragma warning restore WFDEV005
 		}
 
 
-		protected override void Update() => swf.Clipboard.SetDataObject(Control);
+		protected override void Update() => Access(() => swf.Clipboard.SetDataObject(Control));
 
 		public override void Clear()
 		{
-			swf.Clipboard.Clear();
+			Access(swf.Clipboard.Clear);
 			Control = new swf.DataObject();
 		}
 
-		public override bool Contains(string type) => swf.Clipboard.ContainsData(type);
+		public override bool Contains(string type) => Access(() => swf.Clipboard.ContainsData(type));
 	}
 }

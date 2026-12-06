@@ -394,7 +394,8 @@ namespace Eto.WinForms.Forms.Controls
 		public int SelectedIndex
 		{
 			get { return Control.SelectedIndex; }
-			set { Control.SelectedIndex = value; }
+			// out of range (e.g. bound before its items are) means no selection, as on other platforms, instead of throwing
+			set { Control.SelectedIndex = value >= 0 && value < Control.Items.Count ? value : -1; }
 		}
 
 		class CollectionHandler : EnumerableChangedHandler<object>

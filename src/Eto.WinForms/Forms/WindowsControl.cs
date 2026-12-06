@@ -115,6 +115,7 @@ namespace Eto.WinForms.Forms
 		public static readonly object MouseCaptured_Key = new object();
 		public static readonly object DisableTextChanged_Key = new object();
 		internal static readonly object ContextMenu_Key = new object();
+		internal static readonly object ShownVisible_Key = new object();
 
 		public static bool SkipMouseCapture { get; set; }
 		internal static Control DragSourceControl { get; set; }
@@ -147,6 +148,33 @@ namespace Eto.WinForms.Forms
 		{
 			if (control.Bounds != bounds)
 				setBoundsCore(control, bounds.X, bounds.Y, bounds.Width, bounds.Height, swf.BoundsSpecified.None);
+		}
+
+		/// <summary>
+		/// Fills a panel with its content.
+		/// </summary>
+		/// <remarks>
+		/// Docking would leave content that sizes itself, such as a label, at its own size instead.
+		/// </remarks>
+		internal sealed class ContentLayoutEngine : swf.Layout.LayoutEngine
+		{
+			sd.Size? lastPreferredSize;
+
+			public override bool Layout(object container, swf.LayoutEventArgs layoutEventArgs)
+			{
+				var control = (swf.Control)container;
+				var bounds = control.DisplayRectangle;
+				foreach (swf.Control child in control.Controls)
+					SetLayoutBounds(child, bounds);
+
+				// resizing us can't change our preferred size, anything else (e.g. the content changing) can
+				if (ReferenceEquals(layoutEventArgs.AffectedControl, container) && layoutEventArgs.AffectedProperty == "Bounds")
+					return false;
+				var preferredSize = control.GetPreferredSize(sd.Size.Empty);
+				var changed = lastPreferredSize != null && lastPreferredSize != preferredSize;
+				lastPreferredSize = preferredSize;
+				return changed;
+			}
 		}
 	}
 
@@ -259,6 +287,11 @@ namespace Eto.WinForms.Forms
 			}
 
 			sd.Size INativePreferredSize.GetNativePreferredSize(sd.Size proposedSize) => base.GetPreferredSize(proposedSize);
+
+			swf.Layout.LayoutEngine contentLayout;
+
+			// other panels, e.g. PixelLayout, position their children themselves
+			public override swf.Layout.LayoutEngine LayoutEngine => Handler is Panel.IHandler ? contentLayout ??= new WindowsControl.ContentLayoutEngine() : base.LayoutEngine;
 
 			protected override void OnLayout(swf.LayoutEventArgs levent)
 			{
@@ -574,13 +607,13 @@ namespace Eto.WinForms.Forms
 					Control.LostFocus += (sender, e) => Callback.OnLostFocus(Widget, EventArgs.Empty);
 					break;
 				case Eto.Forms.Control.ShownEvent:
-					bool? last = null;
 					Control.VisibleChanged += (sender, e) =>
 					{
 						var visible = Control.Visible;
-						if (last == visible || !Widget.Loaded)
+						// shared with FireOnShown, as some controls (e.g. WebBrowser) also change visibility when added
+						if (!Widget.Loaded || Widget.Properties.Get<bool?>(WindowsControl.ShownVisible_Key) == visible)
 							return;
-						last = visible;
+						Widget.Properties.Set<bool?>(WindowsControl.ShownVisible_Key, visible);
 						if (visible)
 							Callback.OnShown(Widget, EventArgs.Empty);
 					};
@@ -947,7 +980,11 @@ namespace Eto.WinForms.Forms
 			if (!control.Visible)
 				return;
 			var handler = control.Handler as IWindowsControl;
-			handler?.Callback.OnShown(control, EventArgs.Empty);
+			if (handler != null && control.Properties.Get<bool?>(WindowsControl.ShownVisible_Key) != true)
+			{
+				control.Properties.Set<bool?>(WindowsControl.ShownVisible_Key, true);
+				handler.Callback.OnShown(control, EventArgs.Empty);
+			}
 
 			foreach (var ctl in control.VisualControls)
 			{
@@ -966,6 +1003,7 @@ namespace Eto.WinForms.Forms
 
 		public virtual void OnUnLoad(EventArgs e)
 		{
+			Widget.Properties.Remove(WindowsControl.ShownVisible_Key);
 			if (needsThemeChanged && Application.Instance is Application app)
 				app.ThemeChanged -= Application_ThemeChanged;
 		}

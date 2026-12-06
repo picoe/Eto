@@ -630,6 +630,14 @@ namespace Eto.Test.UnitTests.Forms.Controls
 				Assert.That(richText.SelectionTypeface.Name, Is.EqualTo("Regular"), "#3");
 				return;
 			}
+			if (Platform.Instance.IsWinForms)
+			{
+				// WinForms uses GDI family names, where "Arial Black" is also its own family, which GDI can italicize.
+				Assert.That(richText.SelectionItalic, Is.True, "#1");
+				Assert.That(richText.SelectionFamily.Name, Is.EqualTo("Arial Black"), "#2");
+				Assert.That(richText.SelectionTypeface.Name, Is.EqualTo("Italic"), "#3");
+				return;
+			}
 			Assert.That(richText.SelectionItalic, Is.True, "#1");
 			Assert.That(richText.SelectionFamily.Name, Is.EqualTo("Arial"), "#2");
 			Assert.That(richText.SelectionTypeface.Name, Is.EqualTo("Black Oblique"), "#3");

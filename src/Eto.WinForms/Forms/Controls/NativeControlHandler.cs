@@ -4,7 +4,11 @@ namespace Eto.WinForms.Forms.Controls
 {
 	public class NativeControlHandler : WindowsControl<swf.Control, Control, Control.ICallback>, NativeControlHost.IHandler
 	{
+		// there's nothing to measure in the empty control we create ourselves, so match the other platforms
+		static readonly Size s_defaultSize = new Size(100, 100);
+
 		swf.IWin32Window _win32Window;
+		bool _createdOwnControl;
 		public NativeControlHandler(swf.Control nativeControl)
 		{
 			Control = nativeControl;
@@ -32,6 +36,21 @@ namespace Eto.WinForms.Forms.Controls
 		}
 		
 
+		public override Size? GetDefaultSize(Size availableSize)
+		{
+			var size = base.GetDefaultSize(availableSize);
+			if (_createdOwnControl && size != null)
+			{
+				var value = size.Value;
+				if (value.Width <= 0)
+					value.Width = s_defaultSize.Width;
+				if (value.Height <= 0)
+					value.Height = s_defaultSize.Height;
+				size = value;
+			}
+			return size;
+		}
+
 		public void Create(object nativeControl)
 		{
 			Control = CreateHost(nativeControl);
@@ -40,6 +59,7 @@ namespace Eto.WinForms.Forms.Controls
 		{
 			if (nativeControl == null)
 			{
+				_createdOwnControl = true;
 				return new swf.UserControl();
 			}
 			else if (nativeControl is swf.Control control)
