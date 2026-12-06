@@ -8,6 +8,7 @@ namespace Eto.GtkSharp.Forms
 		Gtk.Window _toplevel;
 		bool _isOpen;
 		bool _shownPending;
+		bool _closeWhenInactive;
 
 		protected override Gtk.Popover CreateControl() => new Gtk.Popover((Gtk.Widget)null);
 
@@ -68,6 +69,7 @@ namespace Eto.GtkSharp.Forms
 				_ => Gtk.PositionType.Bottom
 			};
 			SetToplevel(widget.Toplevel as Gtk.Window);
+			_closeWhenInactive = _toplevel?.IsActive == true;
 			if (!_isOpen)
 			{
 				// GTK only raises closed once per mapping, so finish closing before reopening
@@ -116,13 +118,13 @@ namespace Eto.GtkSharp.Forms
 				return;
 			if (_toplevel != null)
 			{
-				_toplevel.FocusOutEvent -= Connector.HandleToplevelFocusOut;
+				_toplevel.RemoveNotification("is-active", Connector.HandleToplevelActiveChanged);
 				_toplevel.Hidden -= Connector.HandleToplevelHidden;
 			}
 			_toplevel = toplevel;
 			if (_toplevel != null)
 			{
-				_toplevel.FocusOutEvent += Connector.HandleToplevelFocusOut;
+				_toplevel.AddNotification("is-active", Connector.HandleToplevelActiveChanged);
 				_toplevel.Hidden += Connector.HandleToplevelHidden;
 			}
 		}
@@ -188,11 +190,13 @@ namespace Eto.GtkSharp.Forms
 				Handler?.CloseImmediately();
 			}
 
-			public void HandleToplevelFocusOut(object o, Gtk.FocusOutEventArgs args)
+			public void HandleToplevelActiveChanged(object o, GLib.NotifyArgs args)
 			{
-				// modal popovers only close for clicks inside the application, so close for other applications too
+				// modal popovers only close for clicks inside the application, so close when switching to another one.
+				// Only when the window was active when shown: without a window manager it isn't, and the popover's grab
+				// then briefly activates and deactivates it, which would close the popover as soon as it opens.
 				var h = Handler;
-				if (h?.Behavior == PopoverBehavior.Transient && h.Control.Visible)
+				if (h?.Behavior == PopoverBehavior.Transient && h._closeWhenInactive && h.Control.Visible && h._toplevel?.IsActive == false)
 					h.Control.Popdown();
 			}
 		}
