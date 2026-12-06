@@ -271,13 +271,8 @@ namespace Eto.GtkSharp.Drawing
 		{
 			SetOffset(false);
 			Control.Save();
-			Control.Translate(x + width / 2, y + height / 2);
-			double radius = Math.Max(width / 2.0, height / 2.0);
-			if (width > height)
-				Control.Scale(1.0, height / width);
-			else
-				Control.Scale(width / height, 1.0);
-			Control.Arc(0, 0, radius, 0, 2 * Math.PI);
+			if (Control.BeginArc(x, y, width, height, out var radius))
+				Control.Arc(0, 0, radius, 0, 2 * Math.PI);
 			Control.Restore();
 			Control.Save();
 			pen.Apply(this);
@@ -289,13 +284,8 @@ namespace Eto.GtkSharp.Drawing
 		{
 			SetOffset(true);
 			Control.Save();
-			Control.Translate(x + width / 2, y + height / 2);
-			double radius = Math.Max(width / 2.0, height / 2.0);
-			if (width > height)
-				Control.Scale(1.0, height / width);
-			else
-				Control.Scale(width / height, 1.0);
-			Control.Arc(0, 0, radius, 0, 2 * Math.PI);
+			if (Control.BeginArc(x, y, width, height, out var radius))
+				Control.Arc(0, 0, radius, 0, 2 * Math.PI);
 			Control.Restore();
 			Control.Save();
 			brush.Apply(this);
@@ -307,16 +297,13 @@ namespace Eto.GtkSharp.Drawing
 		{
 			SetOffset(false);
 			Control.Save();
-			Control.Translate(x + width / 2, y + height / 2);
-			double radius = Math.Max(width / 2.0, height / 2.0);
-			if (width > height)
-				Control.Scale(1.0, height / width);
-			else
-				Control.Scale(width / height, 1.0);
-			if (sweepAngle < 0)
-				Control.ArcNegative(0, 0, radius, Conversions.DegreesToRadians(startAngle), Conversions.DegreesToRadians(startAngle + sweepAngle));
-			else
-				Control.Arc(0, 0, radius, Conversions.DegreesToRadians(startAngle), Conversions.DegreesToRadians(startAngle + sweepAngle));
+			if (Control.BeginArc(x, y, width, height, out var radius))
+			{
+				if (sweepAngle < 0)
+					Control.ArcNegative(0, 0, radius, Conversions.DegreesToRadians(startAngle), Conversions.DegreesToRadians(startAngle + sweepAngle));
+				else
+					Control.Arc(0, 0, radius, Conversions.DegreesToRadians(startAngle), Conversions.DegreesToRadians(startAngle + sweepAngle));
+			}
 			Control.Restore();
 			Control.Save();
 			pen.Apply(this);
@@ -328,17 +315,14 @@ namespace Eto.GtkSharp.Drawing
 		{
 			SetOffset(true);
 			Control.Save();
-			Control.Translate(x + width / 2, y + height / 2);
-			double radius = Math.Max(width / 2.0, height / 2.0);
-			if (width > height)
-				Control.Scale(1.0, height / width);
-			else
-				Control.Scale(width / height, 1.0);
-			if (sweepAngle < 0)
-				Control.ArcNegative(0, 0, radius, Conversions.DegreesToRadians(startAngle), Conversions.DegreesToRadians(startAngle + sweepAngle));
-			else
-				Control.Arc(0, 0, radius, Conversions.DegreesToRadians(startAngle), Conversions.DegreesToRadians(startAngle + sweepAngle));
-			Control.LineTo(0, 0);
+			if (Control.BeginArc(x, y, width, height, out var radius))
+			{
+				if (sweepAngle < 0)
+					Control.ArcNegative(0, 0, radius, Conversions.DegreesToRadians(startAngle), Conversions.DegreesToRadians(startAngle + sweepAngle));
+				else
+					Control.Arc(0, 0, radius, Conversions.DegreesToRadians(startAngle), Conversions.DegreesToRadians(startAngle + sweepAngle));
+				Control.LineTo(0, 0);
+			}
 			Control.Restore();
 			Control.Save();
 			brush.Apply(this);
