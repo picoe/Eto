@@ -307,6 +307,16 @@ namespace Eto.Test.UnitTests.Forms.Controls
 			});
 		}
 
+		[Test]
+		public void SettingTextToNullShouldClearItForNeverAutoSelectMode()
+		{
+			Shown(form => new T { AutoSelectMode = AutoSelectMode.Never, Text = "Hello" }, textBox =>
+			{
+				textBox.Text = null;
+				Assert.That(textBox.Text, Is.Empty);
+			});
+		}
+
 		[TestCase(false)]
 		[TestCase(true)]
 		public void TextInsetShouldBeWithinControl(bool showBorder)
