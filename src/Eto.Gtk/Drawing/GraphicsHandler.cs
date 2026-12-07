@@ -270,15 +270,7 @@ namespace Eto.GtkSharp.Drawing
 		public void DrawEllipse(Pen pen, float x, float y, float width, float height)
 		{
 			SetOffset(false);
-			Control.Save();
-			Control.Translate(x + width / 2, y + height / 2);
-			double radius = Math.Max(width / 2.0, height / 2.0);
-			if (width > height)
-				Control.Scale(1.0, height / width);
-			else
-				Control.Scale(width / height, 1.0);
-			Control.Arc(0, 0, radius, 0, 2 * Math.PI);
-			Control.Restore();
+			Control.Ellipse(x, y, width, height);
 			Control.Save();
 			pen.Apply(this);
 			Control.Stroke();
@@ -288,15 +280,7 @@ namespace Eto.GtkSharp.Drawing
 		public void FillEllipse(Brush brush, float x, float y, float width, float height)
 		{
 			SetOffset(true);
-			Control.Save();
-			Control.Translate(x + width / 2, y + height / 2);
-			double radius = Math.Max(width / 2.0, height / 2.0);
-			if (width > height)
-				Control.Scale(1.0, height / width);
-			else
-				Control.Scale(width / height, 1.0);
-			Control.Arc(0, 0, radius, 0, 2 * Math.PI);
-			Control.Restore();
+			Control.Ellipse(x, y, width, height);
 			Control.Save();
 			brush.Apply(this);
 			Control.Fill();
@@ -306,18 +290,7 @@ namespace Eto.GtkSharp.Drawing
 		public void DrawArc(Pen pen, float x, float y, float width, float height, float startAngle, float sweepAngle)
 		{
 			SetOffset(false);
-			Control.Save();
-			Control.Translate(x + width / 2, y + height / 2);
-			double radius = Math.Max(width / 2.0, height / 2.0);
-			if (width > height)
-				Control.Scale(1.0, height / width);
-			else
-				Control.Scale(width / height, 1.0);
-			if (sweepAngle < 0)
-				Control.ArcNegative(0, 0, radius, Conversions.DegreesToRadians(startAngle), Conversions.DegreesToRadians(startAngle + sweepAngle));
-			else
-				Control.Arc(0, 0, radius, Conversions.DegreesToRadians(startAngle), Conversions.DegreesToRadians(startAngle + sweepAngle));
-			Control.Restore();
+			Control.EllipticalArc(x, y, width, height, startAngle, sweepAngle);
 			Control.Save();
 			pen.Apply(this);
 			Control.Stroke();
@@ -327,19 +300,8 @@ namespace Eto.GtkSharp.Drawing
 		public void FillPie(Brush brush, float x, float y, float width, float height, float startAngle, float sweepAngle)
 		{
 			SetOffset(true);
-			Control.Save();
-			Control.Translate(x + width / 2, y + height / 2);
-			double radius = Math.Max(width / 2.0, height / 2.0);
-			if (width > height)
-				Control.Scale(1.0, height / width);
-			else
-				Control.Scale(width / height, 1.0);
-			if (sweepAngle < 0)
-				Control.ArcNegative(0, 0, radius, Conversions.DegreesToRadians(startAngle), Conversions.DegreesToRadians(startAngle + sweepAngle));
-			else
-				Control.Arc(0, 0, radius, Conversions.DegreesToRadians(startAngle), Conversions.DegreesToRadians(startAngle + sweepAngle));
-			Control.LineTo(0, 0);
-			Control.Restore();
+			if (Control.EllipticalArc(x, y, width, height, startAngle, sweepAngle))
+				Control.LineTo(x + width / 2, y + height / 2);
 			Control.Save();
 			brush.Apply(this);
 			Control.Fill();
