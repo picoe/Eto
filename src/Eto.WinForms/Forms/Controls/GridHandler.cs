@@ -559,11 +559,18 @@ namespace Eto.WinForms.Forms.Controls
 
 		public void SelectRow(int row)
 		{
-			if (!AllowMultipleSelection)
-				Control.CurrentCell = Control.Rows[row].Cells[0];
-			else
-				Control.Rows[row].Selected = true;
+			// an explicit selection must not be cleared as the grid's automatic first selection
 			isFirstSelection = false;
+			var gridRow = Control.Rows[row];
+			if (!AllowMultipleSelection)
+			{
+				Control.CurrentCell = gridRow.Cells[0];
+				// setting the cell that is already current doesn't select it again after ClearSelection
+				if (!gridRow.Selected)
+					gridRow.Selected = true;
+			}
+			else
+				gridRow.Selected = true;
 		}
 
 		public void UnselectRow(int row)

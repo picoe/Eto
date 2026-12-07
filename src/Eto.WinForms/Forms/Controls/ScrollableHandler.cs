@@ -181,6 +181,11 @@ namespace Eto.WinForms.Forms.Controls
 			{
 				var content = Handler?.Widget != null ? Handler.Content.GetWindowsHandler() : null;
 				var size = content != null ? this.LogicalToDeviceUnits(content.GetPreferredSize(Eto.Drawing.Size.Empty)) : base.GetPreferredSize(proposedSize);
+				// content expanded to the viewport is shown wider, so measure it there, otherwise wrapping
+				// content (e.g. labels) reports the height it would have at its narrower width
+				var expandedWidth = Handler?.ExpandContentWidth == true ? MinimumSize.Width : 0;
+				if (content != null && expandedWidth > 0 && size.Width < expandedWidth)
+					size.Height = this.LogicalToDeviceUnits(content.GetPreferredSize(new Eto.Drawing.Size(this.DeviceUnitsToLogical(expandedWidth), 0))).Height;
 				return new sd.Size(Math.Max(size.Width, MinimumSize.Width), Math.Max(size.Height, MinimumSize.Height));
 			}
 		}
@@ -262,8 +267,15 @@ namespace Eto.WinForms.Forms.Controls
 
 		public Size ScrollSize
 		{
-			get { return Control.DisplayRectangle.Size.ToEto(); }
-			set { Control.AutoScrollMinSize = value.ToSD(); }
+			get
+			{
+				// the extent of the content, which unlike the display rectangle can be smaller than the viewport,
+				// with a scroll size that was set acting as a minimum like on other platforms
+				var size = content.Size + Control.Padding.Size;
+				var minimum = Control.AutoScrollMinSize;
+				return DeviceUnitsToLogical(new sd.Size(Math.Max(size.Width, minimum.Width), Math.Max(size.Height, minimum.Height)));
+			}
+			set { Control.AutoScrollMinSize = LogicalToDeviceUnits(value); }
 		}
 
 		public Rectangle VisibleRect

@@ -101,11 +101,10 @@ jobs:
       run: ./build/TestSummary.ps1 -Title "Unit tests (Wpf)" -ResultsRoot artifacts/log -FileName wpf.trx
 
     # On .NET 11 so it covers WinForms' modern renderer. Runs even when the Wpf tests failed, so
-    # both backends always get reported. Failures don't fail the job until the WinForms tests are fixed.
+    # both backends always get reported.
     - name: Run unit tests (WinForms)
       if: ${{ !cancelled() }}
       timeout-minutes: 30
-      continue-on-error: true
       run: dotnet test --project test/Eto.Test.UnitTests/Eto.Test.UnitTests.csproj -f net11.0-windows -c ${{ env.BuildConfiguration }} --no-build --filter "TestCategory!=ManualTest" --results-directory artifacts/log -- --platform=winforms --report-trx --report-trx-filename winforms.trx
 
     - name: Test summary (WinForms)

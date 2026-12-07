@@ -329,6 +329,11 @@ namespace Eto
 		}
 
 		[DllImport("user32.dll")]
+		public static extern short GetKeyState(int nVirtKey);
+
+		public static bool IsKeyDown(swf.Keys key) => GetKeyState((int)key) < 0;
+
+		[DllImport("user32.dll")]
 		[return: MarshalAs(UnmanagedType.Bool)]
 		public static extern bool IsIconic(IntPtr hWnd);
 
@@ -495,6 +500,19 @@ namespace Eto
 		[DllImport("user32.dll", CharSet = CharSet.Auto)]
 		public static extern bool PeekMessage(ref swf.Message wMsg, IntPtr hwnd, int msgMin, int msgMax, int remove);
 
+
+		[DllImport("user32.dll", EntryPoint = "PeekMessageW")]
+		static extern bool PeekMessage(out MSG msg, IntPtr hwnd, uint msgMin, uint msgMax, uint remove);
+
+		/// <summary>
+		/// Handles messages other threads are waiting on us to process (via SendMessage), without dispatching queued messages.
+		/// </summary>
+		public static void ProcessSentMessages()
+		{
+			const uint PM_NOREMOVE = 0;
+			const uint PM_QS_SENDMESSAGE = 0x0040 << 16;
+			PeekMessage(out _, IntPtr.Zero, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
+		}
 
 		public static swf.Message? GetNextMessage(swf.Control ctl, params WM[] wMsg)
 		{

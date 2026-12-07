@@ -37,7 +37,8 @@ namespace Eto.WinForms.Forms
 
 		public override bool Visible
 		{
-			get => _visible;
+			// it stays visible while hidden with the application, but isn't until it's shown
+			get => Widget.Loaded ? _visible : Control.Visible;
 			set
 			{
 				_visible = value;

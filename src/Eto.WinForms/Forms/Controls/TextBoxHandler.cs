@@ -368,7 +368,7 @@ namespace Eto.WinForms.Forms.Controls
 					base.Text = value;
 					DisableTextChanged--;
 					if (AutoSelectMode == AutoSelectMode.Never)
-						Selection = new Range<int>(value.Length, value.Length - 1);
+						Selection = new Range<int>(newText.Length, newText.Length - 1);
 
 					Callback.OnTextChanged(Widget, EventArgs.Empty);
 				}

@@ -34,6 +34,8 @@ public class PopoverTests : TestBase
 		var button = new Button { Text = "Anchor" };
 		// Gtk draws its popover inside the window on X11, so leave room for it on every side
 		form.Content = new TableLayout { Padding = 200, Rows = { button } };
+		// where the OS places it can leave too little room on a small screen, so the popover flips sides
+		form.Location = Point.Round(Screen.PrimaryScreen.WorkingArea.Location);
 		return button;
 	}
 

@@ -43,9 +43,9 @@ namespace Eto.WinForms.Forms.Controls
 			var handler = image?.Handler as IWindowsImageSource;
 			Control.Image = handler?.GetImageWithSize(Widget.Loaded || sizeSet ? (Size?)LogicalToDeviceUnits(Size).ToEto() : null);
 
-			if (!sizeSet && image != null)
+			if (!sizeSet)
 			{
-				Control.Size = LogicalToDeviceUnits(image.Size);
+				Control.Size = LogicalToDeviceUnits(image?.Size ?? Size.Empty);
 			}
 		}
 
@@ -56,6 +56,8 @@ namespace Eto.WinForms.Forms.Controls
 			{
 				image = value;
 				SetImage();
+				// the preferred size follows the image
+				InvalidateMeasure();
 			}
 		}
 	}
