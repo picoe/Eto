@@ -20,16 +20,6 @@ namespace Eto.Test.UnitTests;
 
 internal static class Program
 {
-	// Used by batched runs (see BatchRunner): where to record each test as it starts and finishes, and how many
-	// tests to run before exiting with StopAfterExitCode.
-	internal const string ProgressOption = "--eto-progress=";
-	internal const string StopAfterOption = "--eto-stop-after=";
-	internal const int StopAfterExitCode = 99;
-	// a --filter too long for a command line, read from a file
-	internal const string FilterFileOption = "--eto-filter-file=";
-	static string? progressFile;
-	static int stopAfter;
-
 	static IEnumerable<Assembly> GetTestAssemblies()
 	{
 		// When more than one assembly is listed, the VSTest bridge requires the test application's
@@ -103,18 +93,6 @@ internal static class Program
 	{
 		AvoidThemeSatelliteResolverCrash();
 
-#if NET
-		var batchSize = args.FirstOrDefault(a => a.StartsWith(BatchRunner.BatchSizeOption, StringComparison.Ordinal));
-		if (batchSize != null)
-		{
-			var batchTimeout = args.FirstOrDefault(a => a.StartsWith(BatchRunner.BatchTimeoutOption, StringComparison.Ordinal));
-			return BatchRunner.Run(
-				int.Parse(batchSize.Substring(BatchRunner.BatchSizeOption.Length)),
-				TimeSpan.FromMinutes(batchTimeout != null ? double.Parse(batchTimeout.Substring(BatchRunner.BatchTimeoutOption.Length)) : 30),
-				args.Where(a => a != batchSize && a != batchTimeout).ToList());
-		}
-#endif
-
 		List<string> testArgs = new();
 		// check any of the args for platform override
 		Platform? platform = null;
@@ -124,23 +102,6 @@ internal static class Program
 			if (arg.StartsWith("--theme=", StringComparison.OrdinalIgnoreCase))
 			{
 				themeName = arg.Substring("--theme=".Length);
-			}
-			else if (arg.StartsWith(ProgressOption, StringComparison.Ordinal))
-			{
-				progressFile = arg.Substring(ProgressOption.Length);
-			}
-			else if (arg.StartsWith(StopAfterOption, StringComparison.Ordinal))
-			{
-				stopAfter = int.Parse(arg.Substring(StopAfterOption.Length));
-			}
-			else if (arg.StartsWith(FilterFileOption, StringComparison.Ordinal))
-			{
-				var filter = File.ReadAllText(arg.Substring(FilterFileOption.Length));
-				if (!string.IsNullOrEmpty(filter))
-				{
-					testArgs.Add("--filter");
-					testArgs.Add(filter);
-				}
 			}
 			else if (arg.StartsWith("--platform=", StringComparison.OrdinalIgnoreCase))
 			{
@@ -294,17 +255,6 @@ internal static class Program
 				(capabilities, serviceProvider) => new NUnitTestFramework(GetTestAssemblies, serviceProvider));
 #else
 			builder.AddNUnit(GetTestAssemblies);
-#endif
-#if WINUI
-			var windowCleanup = new WinUIWindowCleanup(app.Platform);
-			builder.TestHost.AddDataConsumer(serviceProvider => windowCleanup);
-#endif
-#if NET
-			if (progressFile != null)
-			{
-				var progressWriter = new TestProgressWriter(progressFile, stopAfter);
-				builder.TestHost.AddDataConsumer(serviceProvider => progressWriter);
-			}
 #endif
 			// registered explicitly (adds the trx report options) as we don't use the generated entry point
 			builder.AddTrxReportProvider();
