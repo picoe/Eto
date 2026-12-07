@@ -35,10 +35,11 @@ dotnet test --project test/Eto.Test.UnitTests/Eto.Test.UnitTests.csproj -f net10
   `net10.0-macos` on a Mac). On Linux use `-f net10.0`; the Windows-only TFMs won't build there.
 - Test runner is Microsoft.Testing.Platform (set in `global.json`), NUnit 4.
 - **WinUI: `-f net10.0-windows10.0.22621`** (always WinUI, no `--platform` needed); builds an unpackaged
-  WinUI app for this machine's RID. Fine for a filtered run with `dotnet test`, but a full run can't finish
-  in one process: every WinUI window with an extended title bar leaks ~35 GDI objects, hitting the 10,000
-  quota. Add `--batch-size=200` (not through `dotnet test`): it starts a new process every 200 tests or
-  after a crash, skips a test that crashes twice, and prints a combined summary.
+  WinUI app for this machine's RID, so the Windows App SDK runtime must be installed (CI installs it).
+  Don't make it `WindowsAppSDKSelfContained`: every XAML control then fails to activate with
+  `RPC_E_WRONG_THREAD`. A full run finishes in one process; if a run crashes partway, add
+  `--batch-size=200` (not through `dotnet test`): it starts a new process every 200 tests or after a
+  crash, skips a test that crashes twice, and prints a combined summary.
   `dotnet run --project test/Eto.Test.UnitTests -f net10.0-windows10.0.22621 -- --batch-size=200 --filter "TestCategory!=ManualTest"`
 - **The modern Mac-specific tests are in `test/Eto.Test.Mac/Eto.Test.macOS.csproj` and require
   the matching .NET macOS workload.** The presence of `Microsoft.macOS.Ref` packs alone is not
