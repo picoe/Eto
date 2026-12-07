@@ -948,6 +948,10 @@ public class WinUIWindow<TControl, TWidget, TCallback> : WinUIPanel<TControl, TW
 		_closed = true;
 		_isActive = false;
 		WinUIWindowTracker.Remove(this);
+		// WinUI never releases handlers of a window's own events, which would keep it and its content alive
+		Control.Closed -= Control_Closed;
+		Control.Activated -= Control_Activated;
+		Control.VisibilityChanged -= Control_VisibilityChanged;
 		// Windows destroys owned windows with their owner without WinUI knowing, so close them properly first
 		foreach (var owned in Application.Instance?.Windows.Where(r => r.Owner == Widget).ToList() ?? [])
 			owned.Close();
