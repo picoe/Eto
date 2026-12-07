@@ -26,6 +26,11 @@ jobs:
 
     runs-on: windows-2022
 
+    # Eto.WinForms only adds its net11.0-windows target when built with the .NET 11 SDK.
+    # The .NET 10 SDK is still installed for its runtime, which the net10.0-windows tests run on.
+    env:
+      DotNetVersion: "11.0.100"
+
     steps:
     - uses: actions/checkout@v7
       with:
@@ -34,7 +39,9 @@ jobs:
     - name: Setup .NET Core
       uses: actions/setup-dotnet@v6
       with:
-        dotnet-version: ${{ env.DotNetVersion }}
+        dotnet-version: |
+          10.0.100
+          ${{ env.DotNetVersion }}
 
     - name: Create global.json
       run: echo '{"sdk":{"version":"${{ env.DotNetVersion }}"},"test":{"runner":"Microsoft.Testing.Platform"}}' > global.json
@@ -92,6 +99,19 @@ jobs:
       if: ${{ always() }}
       shell: pwsh
       run: ./build/TestSummary.ps1 -Title "Unit tests (Wpf)" -ResultsRoot artifacts/log -FileName wpf.trx
+
+    # On .NET 11 so it covers WinForms' modern renderer. Runs even when the Wpf tests failed, so
+    # both backends always get reported. Failures don't fail the job until the WinForms tests are fixed.
+    - name: Run unit tests (WinForms)
+      if: ${{ !cancelled() }}
+      timeout-minutes: 30
+      continue-on-error: true
+      run: dotnet test --project test/Eto.Test.UnitTests/Eto.Test.UnitTests.csproj -f net11.0-windows -c ${{ env.BuildConfiguration }} --no-build --filter "TestCategory!=ManualTest" --results-directory artifacts/log -- --platform=winforms --report-trx --report-trx-filename winforms.trx
+
+    - name: Test summary (WinForms)
+      if: ${{ always() }}
+      shell: pwsh
+      run: ./build/TestSummary.ps1 -Title "Unit tests (WinForms)" -ResultsRoot artifacts/log -FileName winforms.trx
 
     - name: Upload log files
       if: ${{ failure() }}

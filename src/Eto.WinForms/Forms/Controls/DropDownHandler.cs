@@ -68,6 +68,10 @@ namespace Eto.WinForms.Forms.Controls
 				size.Width += 18;
 				size.Height += 4;
 				size = this.LogicalToDeviceUnits(size);
+#if NET11_0_OR_GREATER
+				if (UsesModernRenderer)
+					size.Height = ModernFieldFrame.GetTextBoxHeight(this, swf.BorderStyle.Fixed3D);
+#endif
 				size.Width = Math.Max(size.Width, MinSize.Width);
 				size.Height = Math.Max(size.Height, MinSize.Height);
 				cachedSize = size;
@@ -95,9 +99,18 @@ namespace Eto.WinForms.Forms.Controls
 			if (e.State.HasFlag(swf.DrawItemState.ComboBoxEdit))
 			{
 				var bounds = e.Bounds;
-				bounds.Inflate(2, 2);
+				// the modern frame is drawn right up to the item, so don't paint over it
+				if (!UsesModernRenderer)
+					bounds.Inflate(2, 2);
 				// only show the background color for the drop down, not for each item
-				e.Graphics.FillRectangle(new sd.SolidBrush(BackColor), bounds);
+				var background = BackColor;
+#if NET11_0_OR_GREATER
+				// match the button-like frame drawn around it
+				if (UsesButtonFrame)
+					background = ButtonFrameBackColor;
+#endif
+				using (var brush = new sd.SolidBrush(background))
+					e.Graphics.FillRectangle(brush, bounds);
 			}
 			else
 			{
@@ -113,7 +126,7 @@ namespace Eto.WinForms.Forms.Controls
 
 				if (image != null)
 				{
-					e.Graphics.DrawImage(image.ToSD(new Size(16, 16)), bounds.X, bounds.Y, 16, 16);
+					e.Graphics.DrawImage(image.ToSD(new Size(16, 16)), bounds.X, bounds.Y + Math.Max(0, (bounds.Height - 16) / 2), 16, 16);
 					bounds.X += 18;
 					bounds.Width -= 18;
 				}
@@ -129,10 +142,19 @@ namespace Eto.WinForms.Forms.Controls
 				}
 
 				// Determine the forecolor based on whether or not the item is selected    
-				swf.TextRenderer.DrawText(e.Graphics, text, font, bounds, ForeColor, swf.TextFormatFlags.Left);
+				// centred, as the modern renderer's taller items leave room above and below
+				var foreColor = ForeColor;
+#if NET11_0_OR_GREATER
+				// greyed out like a disabled button's text
+				if (UsesButtonFrame && !Enabled && e.State.HasFlag(swf.DrawItemState.ComboBoxEdit))
+					foreColor = sd.SystemColors.GrayText;
+#endif
+				swf.TextRenderer.DrawText(e.Graphics, text, font, bounds, foreColor, swf.TextFormatFlags.Left | swf.TextFormatFlags.VerticalCenter);
 			}
 
-			e.DrawFocusRectangle();
+			// the modern frame shows focus itself
+			if (!UsesModernRenderer)
+				e.DrawFocusRectangle();
 		}
 
 		string oldText;
@@ -169,6 +191,161 @@ namespace Eto.WinForms.Forms.Controls
 		{
 			base.OnPaint(e);
 		}
+
+#if NET11_0_OR_GREATER
+		bool UsesModernRenderer => EffectiveVisualStylesMode >= swf.VisualStylesMode.Net11;
+
+		bool modernHovered;
+		bool modernButtonHovered;
+
+		bool UsesButtonFrame => UsesModernRenderer && showBorder && DropDownStyle == swf.ComboBoxStyle.DropDownList;
+
+		// a background set on the control still wins
+		sd.Color ButtonFrameBackColor => backColor ?? ModernFieldFrame.GetButtonBackColor(this, Enabled && (modernHovered || DroppedDown));
+
+		protected override void WndProc(ref swf.Message m)
+		{
+			base.WndProc(ref m);
+			// the modern renderer outlines combo boxes all round, so redraw the frame and drop button like a text box's
+			if (m.Msg == (int)Win32.WM.PAINT && UsesModernRenderer && showBorder && ModernFieldFrame.CanPaint(this))
+				PaintModernFrame();
+		}
+
+		void PaintModernFrame()
+		{
+			var info = new Win32.COMBOBOXINFO { cbSize = Marshal.SizeOf<Win32.COMBOBOXINFO>() };
+			if (!Win32.GetComboBoxInfo(Handle, ref info))
+				return;
+			var item = info.rcItem.ToSD();
+			var button = info.rcButton.ToSD();
+			using (var g = CreateGraphics())
+			using (var region = new sd.Region(ClientRectangle))
+			{
+				// keep the text the combo box drew and redraw everything around it, including the edge it leaves around the item
+				item.Inflate(-1, -1);
+				region.Exclude(item);
+				g.Clip = region;
+				// keep the button clear of the frame on the right, and centre the chevron in its tint
+				var inset = LogicalToDeviceUnits(3);
+				var buttonArea = new sd.RectangleF(button.X, button.Y + inset, button.Width - inset, button.Height - inset * 2);
+				if (UsesButtonFrame)
+				{
+					// a drop down list can't be typed into, so it looks like a button and shows focus with a ring, as in WinUI
+					ModernFieldFrame.PaintButtonFrame(g, this, ButtonFrameBackColor);
+					ModernFieldFrame.PaintChevron(g, this, buttonArea, false);
+					if (Enabled && ContainsFocus && ShowFocusCues && !DroppedDown)
+						ModernFieldFrame.PaintFocusRing(g, this);
+				}
+				else
+				{
+					ModernFieldFrame.PaintBackground(g, this);
+					var pressed = DroppedDown;
+					if (Enabled && (pressed || modernButtonHovered))
+						ModernFieldFrame.PaintButtonTint(g, this, buttonArea, pressed);
+					ModernFieldFrame.PaintChevron(g, this, buttonArea, false);
+					ModernFieldFrame.PaintBorder(g, this, modernHovered, ContainsFocus);
+				}
+			}
+		}
+
+		protected override void OnChangeUICues(swf.UICuesEventArgs e)
+		{
+			base.OnChangeUICues(e);
+			if (UsesModernRenderer && e.ChangeFocus)
+				Invalidate();
+		}
+
+		void UpdateModernHover()
+		{
+			if (!UsesModernRenderer || !IsHandleCreated)
+				return;
+			var mouse = PointToClient(MousePosition);
+			var hovered = ClientRectangle.Contains(mouse);
+			var buttonHovered = hovered;
+			if (hovered && DropDownStyle != swf.ComboBoxStyle.DropDownList)
+			{
+				// only the button opens an editable combo box, so only it reacts
+				var info = new Win32.COMBOBOXINFO { cbSize = Marshal.SizeOf<Win32.COMBOBOXINFO>() };
+				buttonHovered = Win32.GetComboBoxInfo(Handle, ref info) && info.rcButton.ToSD().Contains(mouse);
+			}
+			if (hovered != modernHovered || buttonHovered != modernButtonHovered)
+			{
+				modernHovered = hovered;
+				modernButtonHovered = buttonHovered;
+				Invalidate();
+			}
+		}
+
+		protected override void OnMouseEnter(EventArgs e)
+		{
+			base.OnMouseEnter(e);
+			UpdateModernHover();
+		}
+
+		protected override void OnMouseMove(swf.MouseEventArgs e)
+		{
+			base.OnMouseMove(e);
+			UpdateModernHover();
+		}
+
+		protected override void OnMouseLeave(EventArgs e)
+		{
+			base.OnMouseLeave(e);
+			UpdateModernHover();
+		}
+
+		protected override void OnEnter(EventArgs e)
+		{
+			base.OnEnter(e);
+			if (UsesModernRenderer)
+				Invalidate();
+		}
+
+		protected override void OnLeave(EventArgs e)
+		{
+			base.OnLeave(e);
+			if (UsesModernRenderer)
+				Invalidate();
+		}
+
+		protected override void OnDropDown(EventArgs e)
+		{
+			base.OnDropDown(e);
+			if (UsesModernRenderer)
+				Invalidate();
+		}
+
+		protected override void OnDropDownClosed(EventArgs e)
+		{
+			base.OnDropDownClosed(e);
+			if (UsesModernRenderer)
+				Invalidate();
+		}
+
+		protected override void OnHandleCreated(EventArgs e)
+		{
+			base.OnHandleCreated(e);
+			UpdateModernHeight();
+		}
+
+		protected override void OnFontChanged(EventArgs e)
+		{
+			base.OnFontChanged(e);
+			UpdateModernHeight();
+		}
+
+		// the native height follows the item height, so size items to give the height of a text box
+		void UpdateModernHeight()
+		{
+			if (!UsesModernRenderer || DrawMode != swf.DrawMode.OwnerDrawFixed || !IsHandleCreated)
+				return;
+			var itemHeight = ModernFieldFrame.GetTextBoxHeight(this, swf.BorderStyle.Fixed3D) - (Height - ItemHeight);
+			if (itemHeight > 0 && itemHeight != ItemHeight)
+				ItemHeight = itemHeight;
+		}
+#else
+		bool UsesModernRenderer => false;
+#endif
 	}
 
 	public class DropDownHandler<TControl, TWidget, TCallback> : WindowsControl<TControl, TWidget, TCallback>, DropDown.IHandler

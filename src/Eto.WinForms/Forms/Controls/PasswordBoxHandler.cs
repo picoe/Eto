@@ -4,7 +4,7 @@ namespace Eto.WinForms.Forms.Controls
 	{
 		public PasswordBoxHandler()
 		{
-			Control = new swf.TextBox();
+			Control = new swf.TextBox { BorderStyle = WinConversions.TextBoxBorderStyle };
 			Control.UseSystemPasswordChar = true;
 		}
 

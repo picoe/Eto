@@ -316,7 +316,7 @@ namespace Eto.WinForms.Forms
 		Theme _theme;
 		public Theme Theme
 		{
-			get => _theme ??= new Theme(new ThemeHandler(swf.Application.ColorMode));
+			get => _theme ??= new Theme(new ThemeHandler(swf.Application.ColorMode, WinConversions.IsModernRenderer));
 			set
 			{
 				if (value != null)
