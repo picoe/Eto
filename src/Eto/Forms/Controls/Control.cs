@@ -947,6 +947,9 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 	/// 
 	/// For a <see cref="Window"/>, it is preferred to set the <see cref="Container.ClientSize"/> instead, as various
 	/// platforms have different sizes of window decorations, toolbars, etc.
+	/// Before the control is shown or laid out, the value returned by the getter may not reflect the assigned
+	/// desired size and can be the platform's current bounds (for example, 1x1 on GTK). After adding the control
+	/// to its container, call <see cref="UpdateLayout"/> to apply pending layout before reading the actual size.
 	/// </remarks>
 	/// <value>The current size of the control</value>
 	public virtual Size Size
