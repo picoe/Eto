@@ -40,6 +40,14 @@ namespace Eto.WinForms.Forms.Controls
 
 			public EtoDataGridView() { DoubleBuffered = true; }
 
+			protected override void OnHandleCreated(EventArgs e)
+			{
+				var size = Size;
+				base.OnHandleCreated(e);
+				if (Size != size)
+					OnResize(EventArgs.Empty);
+			}
+
 			protected override void OnPaint(swf.PaintEventArgs e)
 			{
 				base.OnPaint(e);
