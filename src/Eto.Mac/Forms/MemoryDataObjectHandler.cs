@@ -55,15 +55,28 @@ namespace Eto.Mac.Forms
 			}
 
 			public override void Apply(NSPasteboard pasteboard, string type) => pasteboard.WriteObjects(GetNSValues());
-			public override void Apply(NSPasteboardItem item, string type) { }
-			public override IEnumerable<NSObject> GetItems() => GetNSValues();
+			public override void Apply(NSPasteboardItem item, string type)
+			{
+				var url = GetNSValues().FirstOrDefault();
+				if (url != null)
+					item.SetStringForType(url.AbsoluteString, url.IsFileUrl ? NSPasteboard.NSPasteboardTypeFileUrl : NSPasteboard.NSPasteboardTypeUrl);
+			}
+			// the first url goes on the shared item in Apply
+			public override IEnumerable<NSObject> GetItems() => GetNSValues().Skip(1);
 		}
 
 		public class ColorItem : BaseItem
 		{
 			public NSColor Value { get; set; }
 			public override void Apply(NSPasteboard pasteboard, string type) => pasteboard.WriteObjects(new[] { Value });
-			public override void Apply(NSPasteboardItem item, string type) { }
+			public override void Apply(NSPasteboardItem item, string type)
+			{
+				var value = Value.GetPasteboardPropertyListForType(type);
+				if (value is NSData data)
+					item.SetDataForType(data, type);
+				else if (value != null)
+					item.SetPropertyListForType(value, type);
+			}
 		}
 
 
@@ -155,28 +168,33 @@ namespace Eto.Mac.Forms
 			}
 		}
 
+		// NSPasteboardItem only accepts UTIs, so convert other names the same way NSPasteboard does, which lets them still be read by name.
+		static string ToPasteboardItemType(string type)
+		{
+			if (type.IndexOf('.') > 0 && type.All(c => char.IsLetterOrDigit(c) || c == '.' || c == '-'))
+				return type;
+			return UTType.CreatePreferredIdentifier(UTType.TagClassNSPboardType, type, UTType.Data);
+		}
+
 		public IEnumerable<NSObject> GetPasteboardItems()
 		{
-			NSPasteboardItem pasteboardItem = null;
+			// Put everything on one item, with only extra urls as items of their own: Finder ignores a drop
+			// where one of the items is not a file, even if the others are.
+			var pasteboardItem = new NSPasteboardItem();
+			var otherItems = new List<NSObject>();
 			foreach (var item in Control)
 			{
+				if (item.Value == null)
+					continue;
+				item.Value.Apply(pasteboardItem, ToPasteboardItemType(item.Key));
 				var items = item.Value.GetItems();
 				if (items != null)
-				{
-					foreach (var i in items)
-					{
-						yield return i;
-					}
-				}
-				else
-				{
-					if (pasteboardItem == null)
-						pasteboardItem = new NSPasteboardItem();
-					item.Value?.Apply(pasteboardItem, item.Key);
-				}
+					otherItems.AddRange(items);
 			}
-			if (pasteboardItem != null)
+			if (pasteboardItem.Types?.Length > 0)
 				yield return pasteboardItem;
+			foreach (var item in otherItems)
+				yield return item;
 		}
 
 		public bool ContainsString(string type) => GetDataItem<StringItem>(type) != null;

@@ -251,7 +251,6 @@ namespace Eto.Mac.Forms
 		public static readonly object MouseTrackingRunLoopMode_Key = new object();
 		public static readonly object UseNSBoxBackgroundColor_Key = new object();
 		public static readonly IntPtr selSetDataProviderForTypes_Handle = Selector.GetHandle("setDataProvider:forTypes:");
-		public static readonly IntPtr selInitWithPasteboardWriter_Handle = Selector.GetHandle("initWithPasteboardWriter:");
 		public static readonly IntPtr selClass_Handle = Selector.GetHandle("class");
 		public const string FlagsChangedEvent = "MacView.FlagsChangedEvent";
 		public static readonly object ContextMenu_Key = new object();		
@@ -1515,16 +1514,26 @@ namespace Eto.Mac.Forms
 		}
 
 		static string s_etoDragItemType;
-		static string s_etoDragImageType;
+		static NSImage s_emptyDragImage;
+
+		static NSImage GetEmptyDragImage() => s_emptyDragImage ??= new Bitmap(1, 1, PixelFormat.Format32bppRgba).ToNS();
+
+		static NSDraggingItem CreateDraggingItem(NSObject pasteboardWriter)
+		{
+#if MONOMAC
+			return new NSDraggingItem(pasteboardWriter);
+#else
+			return new NSDraggingItem((INSPasteboardWriting)pasteboardWriter);
+#endif
+		}
+
+		// a UTType.Item base type so dragging works regardless of what was put in the DataObject.
+		static string EtoDragItemType => s_etoDragItemType ??= UTType.CreatePreferredIdentifier(UTType.TagClassNSPboardType, "eto.dragitem", UTType.Item);
 
 		protected void SetupDragPasteboard(NSPasteboard pasteboard)
 		{
-			// add a UTType.Item base type so dragging works regardless of what was put in the DataObject.
-			if (s_etoDragItemType == null)
-				s_etoDragItemType = UTType.CreatePreferredIdentifier(UTType.TagClassNSPboardType, "eto.dragitem", UTType.Item);
-
 			// don't send an empty string, some code can't handle null data.
-			pasteboard.SetStringForType(".", s_etoDragItemType);
+			pasteboard.SetStringForType(".", EtoDragItemType);
 		}
 
 		public virtual void DoDragDrop(DataObject data, DragEffects allowedAction, Image image, PointF origin)
@@ -1533,35 +1542,32 @@ namespace Eto.Mac.Forms
 
 			var source = new EtoDragSource { AllowedOperation = allowedAction.ToNS(), SourceView = ContainerControl, Handler = this, Data = data };
 
-			NSDraggingItem[] draggingItems = null;
-			if (image != null)
+			// Drag the data's own items so drop targets see e.g. files as the dragged items, and so there is always
+			// at least one item: macOS asserts when a drop target changes the drag formation of a session with none.
+			var writers = handler?.GetPasteboardItems()?.Where(r => r != null).ToList() ?? new List<NSObject>();
+			if (writers.Count == 0)
 			{
 				var pasteboardItem = new NSPasteboardItem();
-
-				// register custom UTI for the drag image
-				if (s_etoDragImageType == null)
-					s_etoDragImageType = UTType.CreatePreferredIdentifier(UTType.TagClassNSPboardType, "eto.dragimage", UTType.Image);
-
-				pasteboardItem.SetStringForType(string.Empty, s_etoDragImageType);
-#if MONOMAC
-				var draggingItem = new NSDraggingItem(NSObjectFlag.Empty);
-				Messaging.bool_objc_msgSend_IntPtr(draggingItem.Handle, MacView.selInitWithPasteboardWriter_Handle, pasteboardItem.Handle);
-#else
-				var draggingItem = new NSDraggingItem(pasteboardItem);
-#endif
-
-				var mouseLocation = PointFromScreen(Mouse.Position);
-				var loc = mouseLocation - origin;
-				if (!ContainerControl.IsFlipped)
-					loc.Y = (float)ContainerControl.Frame.Height - loc.Y - image.Height;
-
-				draggingItem.SetDraggingFrame(new CGRect(loc.X, loc.Y, image.Width, image.Height), image.ToNS());
-
-				draggingItems = new NSDraggingItem[] { draggingItem };
+				pasteboardItem.SetStringForType(".", EtoDragItemType);
+				writers.Add(pasteboardItem);
 			}
 
-			if (draggingItems == null)
-				draggingItems = new NSDraggingItem[0];
+			var dragImage = image?.ToNS() ?? GetEmptyDragImage();
+			var dragSize = image?.Size ?? new Size(1, 1);
+			var mouseLocation = PointFromScreen(Mouse.Position);
+			var loc = mouseLocation - (image != null ? origin : PointF.Empty);
+			if (!ContainerControl.IsFlipped)
+				loc.Y = (float)ContainerControl.Frame.Height - loc.Y - dragSize.Height;
+			var dragFrame = new CGRect(loc.X, loc.Y, dragSize.Width, dragSize.Height);
+
+			var draggingItems = new NSDraggingItem[writers.Count];
+			for (int i = 0; i < writers.Count; i++)
+			{
+				var draggingItem = CreateDraggingItem(writers[i]);
+				// only the first item shows the image, but each needs contents for macOS to animate it
+				draggingItem.SetDraggingFrame(dragFrame, i == 0 ? dragImage : GetEmptyDragImage());
+				draggingItems[i] = draggingItem;
+			}
 
 			// stop mouse capture, if any
 			MacView.InMouseTrackingLoop = false;
@@ -1569,7 +1575,6 @@ namespace Eto.Mac.Forms
 			var session = ContainerControl.BeginDraggingSession(draggingItems, NSApplication.SharedApplication.CurrentEvent, source);
 			if (session == null) // could not start dragging, likely because the mouse event was not a mouse down
 				return;
-			handler.Apply(session.DraggingPasteboard);
 
 			SetupDragPasteboard(session.DraggingPasteboard);
 
