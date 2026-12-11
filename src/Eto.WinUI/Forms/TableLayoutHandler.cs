@@ -2,7 +2,14 @@ namespace Eto.WinUI.Forms;
 
 public class EtoGrid : muc.Grid
 {
+	public IWinUIFrameworkElement? Handler { get; set; }
+
 	protected override sw.Size MeasureOverride(sw.Size constraint)
+	{
+		return Handler?.MeasureOverride(constraint, MeasureGrid) ?? MeasureGrid(constraint);
+	}
+
+	sw.Size MeasureGrid(sw.Size constraint)
 	{
 		var size = base.MeasureOverride(constraint);
 
@@ -77,7 +84,6 @@ public class EtoGrid : muc.Grid
 
 public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.ICallback>, TableLayout.IHandler
 {
-	readonly muc.Border border;
 	Size spacing;
 	Control?[,]? controls;
 	bool[]? columnScale;
@@ -88,22 +94,18 @@ public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.
 
 	public TableLayoutHandler()
 	{
-		Control = new EtoGrid { };
-		border = new muc.Border();//new EtoBorder { Handler = this };
-		border.Padding = Padding.Empty.ToWinUI();
+		// Border is sealed in WinUI so it can't enforce our size; the grid has its own padding and background instead
+		Control = new EtoGrid { Handler = this };
 	}
 
 	public Size Adjust { get; set; }
 
-	public override mux.FrameworkElement ContainerControl
-	{
-		get { return border; }
-	}
+	public override mux.FrameworkElement ContainerControl => Control;
 
 	public override Color BackgroundColor
 	{
-		get { return border.Background.ToEtoColor(); }
-		set { border.Background = value.ToWinUIBrush(); }
+		get => Control.Background.ToEtoColor();
+		set => Control.Background = value.ToWinUIBrush();
 	}
 
 	bool IsColumnScaled(int column) => columnScale[column] || column == lastColumnScale;
@@ -120,9 +122,6 @@ public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.
 		lastColumnScale = cols - 1;
 		lastRowScale = rows - 1;
 
-		// set child here as we get a NRE when using in this in a custom cell if used before created.
-		border.Child = Control;
-
 		for (int i = 0; i < cols; i++) Control.ColumnDefinitions.Add(new muc.ColumnDefinition());
 		for (int i = 0; i < rows; i++) Control.RowDefinitions.Add(new muc.RowDefinition());
 
@@ -130,11 +129,8 @@ public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.
 			for (int x = 0; x < cols; x++)
 				Control.Children.Add(EmptyCell(x, y));
 
-		if (Widget.Loaded)
-		{
-			// happens with a blank TableLayout, or if populated during Load event.
-			SetupGrid();
-		}
+		// set up now rather than when loaded, so it measures correctly before it's shown
+		SetupGrid();
 
 		Control.LayoutUpdated += Control_LayoutUpdated;
 	}
@@ -294,17 +290,11 @@ public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.
 		if (columnScale == null)
 			return;
 		columnScale[column] = scale;
-		if (Widget.Loaded)
-		{
-			var lastScale = lastColumnScale;
-			lastColumnScale = columnScale.Any(r => r) ? -1 : columnScale.Length - 1;
-			Control.ColumnDefinitions[column].Width = GetColumnWidth(column);
-			if (lastScale != lastColumnScale)
-			{
-				Control.ColumnDefinitions[columnScale.Length - 1].Width = GetColumnWidth(columnScale.Length - 1);
-			}
-			//SetScale();
-		}
+		var lastScale = lastColumnScale;
+		lastColumnScale = columnScale.Any(r => r) ? -1 : columnScale.Length - 1;
+		Control.ColumnDefinitions[column].Width = GetColumnWidth(column);
+		if (lastScale != lastColumnScale)
+			Control.ColumnDefinitions[columnScale.Length - 1].Width = GetColumnWidth(columnScale.Length - 1);
 	}
 
 	public bool GetColumnScale(int column)
@@ -315,17 +305,11 @@ public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.
 	public void SetRowScale(int row, bool scale)
 	{
 		rowScale[row] = scale;
-		if (Widget.Loaded)
-		{
-			var lastScale = lastRowScale;
-			lastRowScale = rowScale.Any(r => r) ? -1 : rowScale.Length - 1;
-			Control.RowDefinitions[row].Height = GetRowHeight(row);
-			if (lastScale != lastRowScale)
-			{
-				Control.RowDefinitions[rowScale.Length - 1].Height = GetRowHeight(rowScale.Length - 1);
-			}
-			//SetScale();
-		}
+		var lastScale = lastRowScale;
+		lastRowScale = rowScale.Any(r => r) ? -1 : rowScale.Length - 1;
+		Control.RowDefinitions[row].Height = GetRowHeight(row);
+		if (lastScale != lastRowScale)
+			Control.RowDefinitions[rowScale.Length - 1].Height = GetRowHeight(rowScale.Length - 1);
 	}
 
 	public bool GetRowScale(int row)
@@ -339,7 +323,7 @@ public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.
 		set
 		{
 			spacing = value;
-			SetMargins();
+			SetMargins(true);
 		}
 	}
 
@@ -357,8 +341,8 @@ public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.
 
 	public Padding Padding
 	{
-		get { return border.Padding.ToEto(); }
-		set { border.Padding = value.ToWinUI(); }
+		get => Control.Padding.ToEto();
+		set => Control.Padding = value.ToWinUI();
 	}
 
 	void Remove(int x, int y)
@@ -383,11 +367,7 @@ public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.
 			controls[x, y] = child;
 			control.SetValue(muc.Grid.ColumnProperty, x);
 			control.SetValue(muc.Grid.RowProperty, y);
-			if (Widget.Loaded)
-			{
-				SetMargins(control, x, y);
-				//SetScale(handler, x, y);
-			}
+			SetMargins(control, x, y);
 			Control.Children.Add(control);
 		}
 		//OnChildPreferredSizeUpdated();
@@ -409,11 +389,7 @@ public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.
 
 		control.SetValue(muc.Grid.ColumnProperty, x);
 		control.SetValue(muc.Grid.RowProperty, y);
-		if (Widget.Loaded)
-		{
-			SetMargins(control, x, y);
-			//SetScale(handler, x, y);
-		}
+		SetMargins(control, x, y);
 		controls[x, y] = child;
 		//OnChildPreferredSizeUpdated();
 	}
@@ -425,14 +401,15 @@ public class TableLayoutHandler : WinUILayout<EtoGrid, TableLayout, TableLayout.
 
 	public void Remove(mux.FrameworkElement child)
 	{
-		// ensure this is actually a child of this table
-		if (child.Parent != Control)
+		// ensure this is actually a child of this table; Parent is null until the table is in the live tree
+		var index = Control.Children.IndexOf(child);
+		if (index < 0)
 			return;
 
 		// row and column could be for a different table
 		var x = muc.Grid.GetColumn(child);
 		var y = muc.Grid.GetRow(child);
-		Control.Children.Remove(child);
+		Control.Children.RemoveAt(index);
 		if (controls != null
 			&& x >= 0 && x < controls.GetLength(0)
 			&& y >= 0 && y < controls.GetLength(1)

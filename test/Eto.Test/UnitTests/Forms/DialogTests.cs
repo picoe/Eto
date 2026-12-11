@@ -231,6 +231,37 @@ namespace Eto.Test.UnitTests.Forms
 			
 		}
 
+		[Test]
+		public void ClosingModalDialogShouldActivateOwner()
+		{
+			bool? ownerHasFocus = null;
+			Form form = null;
+			ShownAsync(f =>
+			{
+				form = f;
+				form.Title = "Owner";
+				form.ClientSize = new Size(200, 200);
+			}, async () =>
+			{
+				form.Focus();
+				await Task.Delay(200);
+				Assert.That(form.HasFocus, Is.True, "Owner should have focus before showing the dialog");
+
+				var dialog = new Dialog { Owner = form, ClientSize = new Size(100, 100) };
+				dialog.Shown += async (sender, e) =>
+				{
+					await Task.Delay(200);
+					dialog.Close();
+				};
+				await dialog.ShowModalAsync();
+
+				// activation after the dialog goes away is asynchronous
+				await Task.Delay(500);
+				ownerHasFocus = form.HasFocus;
+			});
+			Assert.That(ownerHasFocus, Is.True, "Owner should be active again after its modal dialog closes");
+		}
+
 		protected override void Test(Action<Dialog> test, int timeout = 4000) => Dialog(test, timeout);
 
 		protected override void ManualTest(string message, Func<Dialog, Control> test) => ManualDialog(message, test);

@@ -20,9 +20,9 @@ namespace Eto.Forms
 		/// <returns>The native control that can be used to add this control to an existing application.</returns>
 		/// <param name="control">Control to get the native control for.</param>
 		/// <param name="attach">If set to <c>true</c> the control is to be attached to an existing application, or <c>false</c> to get the native control directly.</param>
-		public static mux.FrameworkElement? ToNative(this Control control, bool attach = false)
+		public static mux.FrameworkElement? ToNative(this Control? control, bool attach = false)
 		{
-			if (control?.Handler is not IWinUIFrameworkElement handler)
+			if (control == null)
 				return null;
 
             if (attach && !control.Loaded)
@@ -30,7 +30,8 @@ namespace Eto.Forms
                 control.AttachNative();
                 //    handler.SetScale(false, false);
             }
-			return handler.ContainerControl;
+			// themed controls wrap another Eto control
+			return control.GetContainerControl();
 		}
 
 		/// <summary>
@@ -66,8 +67,7 @@ namespace Eto.Forms
 		{
 			if (window == null)
 				return null;
-			throw new NotImplementedException();
-			//return new Form(new NativeFormHandler(window));
+			return NativeFormHandler.Create(window);
 		}
 
 		/// <summary>
@@ -75,6 +75,7 @@ namespace Eto.Forms
 		/// </summary>
 		/// <remarks>
 		/// This is useful when your application is fully native and does not use WinForms or Wpf.
+		/// On WinUI the handle must belong to a WinUI window created by Eto or previously wrapped with <see cref="ToEtoWindow(mux.Window)"/>.
 		/// </remarks>
 		/// <returns>The eto window wrapper around the win32 window with the specified handle.</returns>
 		/// <param name="windowHandle">Handle of the win32 window.</param>
@@ -82,8 +83,7 @@ namespace Eto.Forms
 		{
 			if (windowHandle == IntPtr.Zero)
 				return null;
-			throw new NotImplementedException();
-			//return new Form(new HwndFormHandler(windowHandle));
+			return NativeFormHandler.Create(windowHandle);
 		}
 
 	}

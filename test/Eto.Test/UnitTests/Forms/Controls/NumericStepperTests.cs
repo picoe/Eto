@@ -6,6 +6,22 @@ namespace Eto.Test.UnitTests.Forms.Controls
 	public class NumericStepperTests : TestBase
 	{
 		[Test]
+		public void DefaultSizeShouldBeAboutAsWideAsTextStepper()
+		{
+			TextStepper textStepper = null;
+			Shown(form =>
+			{
+				textStepper = new TextStepper();
+				var numericStepper = new NumericStepper();
+				form.Content = new StackLayout { HorizontalContentAlignment = HorizontalAlignment.Left, Items = { textStepper, numericStepper } };
+				return numericStepper;
+			}, numericStepper =>
+			{
+				Assert.That(numericStepper.Width, Is.GreaterThanOrEqualTo(textStepper.Width * 0.8), "NumericStepper should leave about as much room to edit as a TextStepper");
+			});
+		}
+
+		[Test]
 		public void DefaultValuesShouldBeCorrect()
 		{
 			Invoke(() =>
@@ -236,6 +252,44 @@ namespace Eto.Test.UnitTests.Forms.Controls
 				Assert.That(numeric.DecimalPlaces, Is.EqualTo(0), "DecimalPlaces should be updated to the new value of MaximumDecimalPlaces when its current value is greater");
 				Assert.That(numeric.MaximumDecimalPlaces, Is.EqualTo(0), "MaximumDecimalPlaces wasn't updated to the new value");
 			});
+		}
+
+		[Test]
+		public void PropertiesShouldRoundTripBeforeAndAfterShown()
+		{
+			NumericStepper numeric = null;
+			var culture = new System.Globalization.CultureInfo("de-DE");
+			void AssertProperties(string when)
+			{
+				Assert.That(numeric.TextAlignment, Is.EqualTo(TextAlignment.Right), $"TextAlignment {when}");
+				Assert.That(numeric.ReadOnly, Is.True, $"ReadOnly {when}");
+				Assert.That(numeric.Wrap, Is.True, $"Wrap {when}");
+				Assert.That(numeric.Increment, Is.EqualTo(0.5), $"Increment {when}");
+				Assert.That(numeric.FormatString, Is.EqualTo("0.00 mm"), $"FormatString {when}");
+				Assert.That(numeric.CultureInfo, Is.EqualTo(culture), $"CultureInfo {when}");
+				Assert.That(numeric.TextColor, Is.EqualTo(Colors.Blue), $"TextColor {when}");
+				Assert.That(numeric.Value, Is.EqualTo(12.25), $"Value {when}");
+			}
+			Shown(form =>
+			{
+				numeric = new NumericStepper();
+				// reading these before the control is shown used to crash on some platforms
+				_ = numeric.TextAlignment;
+				_ = numeric.ReadOnly;
+				_ = numeric.TextColor;
+				_ = numeric.Font;
+
+				numeric.TextAlignment = TextAlignment.Right;
+				numeric.ReadOnly = true;
+				numeric.Wrap = true;
+				numeric.Increment = 0.5;
+				numeric.FormatString = "0.00 mm";
+				numeric.CultureInfo = culture;
+				numeric.TextColor = Colors.Blue;
+				numeric.Value = 12.25;
+				AssertProperties("before shown");
+				form.Content = numeric;
+			}, () => AssertProperties("after shown"));
 		}
 
 		[Test]

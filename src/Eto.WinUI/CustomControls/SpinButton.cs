@@ -9,9 +9,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices.WindowsRuntime;
 
-// To learn more about WinUI, the WinUI project structure,
-// and more about our project templates, see: http://aka.ms/winui-project-info.
-
 namespace Eto.WinUI.CustomControls;
 
 public sealed class SpinButton : muc.Control
@@ -44,10 +41,10 @@ public sealed class SpinButton : muc.Control
 	{
 		base.OnApplyTemplate();
 
-		if (GetTemplateChild("UpButton") is muc.Button upBtn)
+		if (GetTemplateChild("UpButton") is muc.Primitives.ButtonBase upBtn)
 			upBtn.Click += (s, e) => UpClicked?.Invoke(this, e);
 
-		if (GetTemplateChild("DownButton") is muc.Button downBtn)
+		if (GetTemplateChild("DownButton") is muc.Primitives.ButtonBase downBtn)
 			downBtn.Click += (s, e) => DownClicked?.Invoke(this, e);
 	}
 

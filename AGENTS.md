@@ -34,6 +34,13 @@ dotnet test --project test/Eto.Test.UnitTests/Eto.Test.UnitTests.csproj -f net10
 - **Always pass `-f`** — the project multi-targets `net48;net10.0;net10.0-windows` (plus
   `net10.0-macos` on a Mac). On Linux use `-f net10.0`; the Windows-only TFMs won't build there.
 - Test runner is Microsoft.Testing.Platform (set in `global.json`), NUnit 4.
+- **WinUI: `-f net10.0-windows10.0.22621`** (always WinUI, no `--platform` needed); builds an unpackaged
+  WinUI app for this machine's RID, so the Windows App SDK runtime must be installed (CI installs it).
+  Don't make it `WindowsAppSDKSelfContained`: every XAML control then fails to activate with
+  `RPC_E_WRONG_THREAD`.
+- **WinUI never releases handlers of a `Microsoft.UI.Xaml.Window`'s own events** (`Closed`, `Activated`,
+  `VisibilityChanged`), even after it closes, so anything they reference leaks. Remove them when the window
+  closes (see `WinUIWindow.Control_Closed`).
 - **The modern Mac-specific tests are in `test/Eto.Test.Mac/Eto.Test.macOS.csproj` and require
   the matching .NET macOS workload.** The presence of `Microsoft.macOS.Ref` packs alone is not
   sufficient. If the workload rejects a newer Xcode patch version, set
@@ -270,6 +277,7 @@ Note `MenuBarSystemItems.All = Common | Quit` predates this and has the older sh
 The test + platform projects pick a backend by TargetFramework:
 - `net10.0` → Gtk (Linux) and Mac
 - `net10.0-windows` / `net48` → Wpf (Windows only)
+- `net10.0-windows10.0.22621` → WinUI (unit test runner only)
 
 Core `Eto` project targets `netstandard2.0;net6.0;net8.0;net10.0`.
 Platform backends live in `src/Eto.<Platform>/` (Gtk, Mac, Wpf, WinForms, WinUI, iOS,

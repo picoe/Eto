@@ -3,12 +3,13 @@ using Microsoft.UI.Xaml;
 using cwc = CommunityToolkit.WinUI.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using muxcp = Microsoft.UI.Xaml.Controls.Primitives;
+using Eto.WinUI.Drawing;
 
 namespace Eto.WinUI.Forms.Controls;
 
 public class EtoGrid : muc.Grid //, IEtoWpfControl
 {
-	public IWinUIFrameworkElement Handler { get; set; }
+	public IWinUIFrameworkElement? Handler { get; set; }
 
 	internal sw.Size BaseMeasureOverride(sw.Size constraint) => base.MeasureOverride(constraint);
 
@@ -33,7 +34,6 @@ public class SplitterHandler : WinUIContainer<EtoGrid, Splitter, Splitter.ICallb
 	Control? _panel1, _panel2;
 	//PropertyChangeNotifier _panel1VisibilityNotifier;
 	//PropertyChangeNotifier _panel2VisibilityNotifier;
-	bool _positionChanged;
 
 
 	//public override sw.Size MeasureOverride(sw.Size constraint, Func<sw.Size, sw.Size> measure)
@@ -75,9 +75,13 @@ public class SplitterHandler : WinUIContainer<EtoGrid, Splitter, Splitter.ICallb
 
 		_splitter = new cwc.GridSplitter
 		{
-			Background = new muxm.SolidColorBrush(mu.Colors.Blue),
+			Background = SystemColorsHandler.ControlFillColorDefaultBrush,
 			IsThumbVisible = true,
-			ResizeBehavior = cwc.GridSplitter.GridResizeBehavior.PreviousAndNext
+			ResizeBehavior = cwc.GridSplitter.GridResizeBehavior.PreviousAndNext,
+			// the default style has a minimum size larger than SplitterWidth
+			MinWidth = 0,
+			MinHeight = 0,
+			Padding = new mux.Thickness(0)
 		};
 		_pane1 = new cwc.DockPanel { LastChildFill = true };
 		_pane2 = new cwc.DockPanel { LastChildFill = true };
@@ -88,8 +92,7 @@ public class SplitterHandler : WinUIContainer<EtoGrid, Splitter, Splitter.ICallb
 		Control.Children.Add(_pane2);
 
 		UpdateOrientation();
-		Control.Loaded += Control_Loaded;
-		Control.SizeChanged += (sender, e) => ResetMinMax();
+		Control.SizeChanged += Control_SizeChanged;
 
 		//_panel1VisibilityNotifier = new PropertyChangeNotifier(mux.UIElement.VisibilityProperty);
 		//_panel1VisibilityNotifier.ValueChanged += HandlePanel1IsVisibleChanged;
@@ -98,12 +101,20 @@ public class SplitterHandler : WinUIContainer<EtoGrid, Splitter, Splitter.ICallb
 		//_panel2VisibilityNotifier.ValueChanged += HandlePanel2IsVisibleChanged;
 	}
 
-	private void Control_Loaded(object sender, mux.RoutedEventArgs e)
+	// set once the grid has its first size, as Loaded is raised asynchronously so a splitter added to a shown
+	// window would still be unpositioned after an explicit UpdateLayout()
+	bool _isLaidOut;
+
+	private void Control_SizeChanged(object sender, mux.SizeChangedEventArgs e)
 	{
-		// only set on initial load, subsequent loads should keep the last position
-		Control.Loaded -= Control_Loaded;
+		if (!_isLaidOut)
+		{
+			// only set initially, subsequent loads should keep the last position
+			_isLaidOut = true;
+			ResetMinMax();
+			SetInitialPosition();
+		}
 		ResetMinMax();
-		SetInitialPosition();
 	}
 
 	public override void AttachEvent(string id)
@@ -111,21 +122,25 @@ public class SplitterHandler : WinUIContainer<EtoGrid, Splitter, Splitter.ICallb
 		switch (id)
 		{
 			case Splitter.PositionChangedEvent:
-				PositionChangedEnabled++;
-				//AttachPropertyChanged(muc.RowDefinition.HeightProperty, HandlePositionChanged, Control.RowDefinitions[0], new object());
-				//AttachPropertyChanged(muc.RowDefinition.HeightProperty, HandlePositionChanged, Control.RowDefinitions[2], new object());
-				//AttachPropertyChanged(muc.ColumnDefinition.WidthProperty, HandlePositionChanged, Control.ColumnDefinitions[0], new object());
-				//AttachPropertyChanged(muc.ColumnDefinition.WidthProperty, HandlePositionChanged, Control.ColumnDefinitions[2], new object());
-				PositionChangedEnabled--;
-				break;
 			case Splitter.PositionChangingEvent:
-				_splitter.DragStarting += splitter_DragStarted;
-				_splitter.DragLeave += splitter_DragCompleted;
-				_splitter.DragOver += splitter_DragDelta;
-				break;
 			case Splitter.PositionChangeStartedEvent:
 			case Splitter.PositionChangeCompletedEvent:
-				HandleEvent(Splitter.PositionChangingEvent);
+				if (_dragEventsAttached)
+					break;
+				_dragEventsAttached = true;
+				// GridSplitter resizes the columns itself, so report the position as the first pane changes size
+				_splitter.ManipulationStarted += (sender, e) =>
+				{
+					_isDragging = true;
+					_dragPosition = Position;
+					Callback.OnPositionChangeStarted(Widget, EventArgs.Empty);
+				};
+				_splitter.ManipulationCompleted += (sender, e) =>
+				{
+					_isDragging = false;
+					Callback.OnPositionChangeCompleted(Widget, EventArgs.Empty);
+				};
+				_pane1.SizeChanged += (sender, e) => HandleDragPositionChanged();
 				break;
 			default:
 				base.AttachEvent(id);
@@ -133,90 +148,29 @@ public class SplitterHandler : WinUIContainer<EtoGrid, Splitter, Splitter.ICallb
 		}
 	}
 
-	private void splitter_DragDelta(object sender, mux.DragEventArgs e)
-	{
-		_positionChanged = false;
-		var pos = Position;
-		//e.Handled = HandlePositionChanging(e.HorizontalChange, e.VerticalChange);
-		//if (e.Handled && !_positionChanged)
-		//{
-		//	Position = pos;
-		//}
-	}
+	bool _dragEventsAttached;
+	bool _isDragging;
+	int _dragPosition;
 
-	private void splitter_DragCompleted(object sender, mux.DragEventArgs e)
+	void HandleDragPositionChanged()
 	{
-		//e.Handled = HandlePositionChanging(e.HorizontalChange, e.VerticalChange);
-		Callback.OnPositionChangeCompleted(Widget, EventArgs.Empty);
-	}
-
-	private void splitter_DragStarted(object sender, DragStartingEventArgs e)
-	{
-		Callback.OnPositionChangeStarted(Widget, EventArgs.Empty);
-		//e.Handled = HandlePositionChanging(e.HorizontalOffset, e.VerticalOffset);
-	}
-
-	void HandlePositionChanged(object sender, mux.DependencyPropertyChangedEventArgs e)
-	{
-		if (PositionChangedEnabled > 0)
+		if (!_isDragging || PositionChangedEnabled > 0)
 			return;
-		// we use actual width vs. width itself, so we have to use the value passed in
-		var old = _position;
-		var pos = (mux.GridLength)e.NewValue;
-		if (pos.GridUnitType != mux.GridUnitType.Pixel)
+		var newPosition = Position;
+		if (newPosition == _dragPosition)
 			return;
-
-		var newPosition = (int)Math.Round(pos.Value);
-
-		//if (sender is PropertyChangeNotifier notifier &&
-		//	(notifier.PropertySource == Control.ColumnDefinitions[2] || notifier.PropertySource == Control.RowDefinitions[2]))
-		//{
-		//	// invert position, we are resizing the second pane, not the first
-		//	newPosition = (int)Math.Round(GetAvailableSize() - newPosition);
-		//}
-		if (newPosition != Position)
-		{
-			var args = new SplitterPositionChangingEventArgs(newPosition);
-			// Console.WriteLine($"Source: PositionChanged: {newPosition}");
-			Callback.OnPositionChanging(Widget, args);
-			if (args.Cancel)
-			{
-				return;
-			}
-			_position = newPosition;
-			Callback.OnPositionChanged(Widget, EventArgs.Empty);
-			_position = old;
-		}
-	}
-
-	bool HandlePositionChanging(double horizontal, double vertical, [System.Runtime.CompilerServices.CallerMemberName] string source = null)
-	{
-		var position = DoublePosition;
-		if (_orientation == Orientation.Horizontal)
-			position += horizontal;
-		else
-			position += vertical;
-
-		// restrict to control size
-		position = Math.Max(0, Math.Min(GetAvailableSize(false), position));
-
-		var intPosition = (int)Math.Round(position);
-
-		// Console.WriteLine($"Source: {source}, {intPosition}");
-		var args = new SplitterPositionChangingEventArgs(intPosition);
+		var args = new SplitterPositionChangingEventArgs(newPosition);
 		Callback.OnPositionChanging(Widget, args);
 		if (args.Cancel)
-			return true;
-
-		if (intPosition == Position)
-			return false;
-
-		if (_fixedPanel == SplitterFixedPanel.None)
 		{
-			Callback.OnPositionChanged(Widget, EventArgs.Empty);
+			// put it back, GridSplitter can't be stopped mid drag
+			PositionChangedEnabled++;
+			SetPosition(_dragPosition);
+			PositionChangedEnabled--;
+			return;
 		}
-
-		return false;
+		_dragPosition = newPosition;
+		Callback.OnPositionChanged(Widget, EventArgs.Empty);
 	}
 
 	static object PositionChangedEnabled_Key = new object();
@@ -407,7 +361,7 @@ public class SplitterHandler : WinUIContainer<EtoGrid, Splitter, Splitter.ICallb
 		get { return _fixedPanel; }
 		set
 		{
-			if (Control.IsLoaded)
+			if (_isLaidOut)
 			{
 				if (HasHiddenPanels)
 					UpdateRelativePosition(value);
@@ -425,7 +379,7 @@ public class SplitterHandler : WinUIContainer<EtoGrid, Splitter, Splitter.ICallb
 				HandleEvent(Splitter.PositionChangingEvent);
 			}
 
-			UpdateColumnSizing(Control.IsLoaded);
+			UpdateColumnSizing(_isLaidOut);
 		}
 	}
 
@@ -480,7 +434,7 @@ public class SplitterHandler : WinUIContainer<EtoGrid, Splitter, Splitter.ICallb
 		{
 			if (_position != null)
 				return _position.Value;
-			if (!Control.IsLoaded && !WasLoaded)
+			if (!_isLaidOut && !WasLoaded)
 				return 0;
 			if (_splitter.ResizeDirection == cwc.GridSplitter.GridResizeDirection.Columns)
 				return Control.ColumnDefinitions[0].ActualWidth;
@@ -514,17 +468,18 @@ public class SplitterHandler : WinUIContainer<EtoGrid, Splitter, Splitter.ICallb
 
 	double GetAvailableSize()
 	{
-		return GetAvailableSize(!Control.IsLoaded);
+		return GetAvailableSize(!_isLaidOut);
 	}
 
 	double GetAvailableSize(bool desired)
 	{
 		if (desired)
 		{
-			//var size = UserPreferredSize;
-			//var pick = Orientation == Orientation.Horizontal ? size.Width : size.Height;
-			//if (pick >= 0)
-			//	return pick - _splitterWidth;
+			// it can be laid out at another size first, e.g. stretched to the window before taking its own size
+			var size = UserPreferredSize;
+			var pick = Orientation == Orientation.Horizontal ? size.Width : size.Height;
+			if (pick >= 0)
+				return pick - _splitterWidth;
 		}
 		var width = Orientation == Orientation.Horizontal ? Control.ActualWidth : Control.ActualHeight;
 		if (double.IsNaN(width))
@@ -541,7 +496,8 @@ public class SplitterHandler : WinUIContainer<EtoGrid, Splitter, Splitter.ICallb
 		{
 			var sz = GetAvailableSize();
 			if (_fixedPanel == SplitterFixedPanel.Panel2)
-				_relative = sz <= 0 ? 0 : sz - pos;
+				// layout rounding can leave fractional sizes, but fixed sizes are whole pixels
+				_relative = sz <= 0 ? 0 : Math.Round(sz - DoublePosition);
 			else
 				_relative = sz <= 0 ? 0.5 : pos / (double)sz;
 		}
@@ -619,9 +575,8 @@ public class SplitterHandler : WinUIContainer<EtoGrid, Splitter, Splitter.ICallb
 	{
 		if (SetHiddenPanels())
 			return;
-		_positionChanged = true;
 		SetLength(1, mux.GridLength.Auto);
-		if (!Control.IsLoaded)
+		if (!_isLaidOut)
 		{
 			_position = newPosition;
 			_relative = double.NaN;
@@ -656,7 +611,6 @@ public class SplitterHandler : WinUIContainer<EtoGrid, Splitter, Splitter.ICallb
 	{
 		if (SetHiddenPanels())
 			return;
-		_positionChanged = true;
 		_position = null;
 		_relative = newRelative;
 		PositionChangedEnabled++;
@@ -756,7 +710,7 @@ public class SplitterHandler : WinUIContainer<EtoGrid, Splitter, Splitter.ICallb
 
 	void HandlePanelVisibleChanged(ref bool isVisible, Control panel)
 	{
-		if ((Control.IsLoaded || WasLoaded) && isVisible != panel.Visible)
+		if ((_isLaidOut || WasLoaded) && isVisible != panel.Visible)
 		{
 			isVisible = panel.Visible;
 			if (!panel.Visible)
@@ -814,33 +768,33 @@ public class SplitterHandler : WinUIContainer<EtoGrid, Splitter, Splitter.ICallb
 			Control.RowDefinitions[2].MinHeight = _panel2MinimumSize;
 		}
 
-		if (Control.IsLoaded)
-		{
-			var available = this.GetAvailableSize();
-			// need to set the max height of resizing panel otherwise it can grow outside of window
-			if (Orientation == Orientation.Horizontal)
-			{
-				Control.ColumnDefinitions[0].MaxWidth = FixedPanel == SplitterFixedPanel.Panel1 ? Math.Max(0, available - Panel2MinimumSize) : double.PositiveInfinity;
-				Control.ColumnDefinitions[2].MaxWidth = FixedPanel == SplitterFixedPanel.Panel2 ? Math.Max(0, available - Panel1MinimumSize) : double.PositiveInfinity;
-				Control.RowDefinitions[0].MaxHeight = double.PositiveInfinity;
-				Control.RowDefinitions[2].MaxHeight = double.PositiveInfinity;
-			}
-			else
-			{
-				Control.ColumnDefinitions[0].MaxWidth = double.PositiveInfinity;
-				Control.ColumnDefinitions[2].MaxWidth = double.PositiveInfinity;
-				Control.RowDefinitions[0].MaxHeight = FixedPanel == SplitterFixedPanel.Panel1 ? Math.Max(0, available - Panel2MinimumSize) : double.PositiveInfinity;
-				Control.RowDefinitions[2].MaxHeight = FixedPanel == SplitterFixedPanel.Panel2 ? Math.Max(0, available - Panel1MinimumSize) : double.PositiveInfinity;
-			}
-		}
-		else
-		{
-			// need to set the max height of panel 2 otherwise it will grow beyond the bounds
-			Control.ColumnDefinitions[0].MaxWidth = double.PositiveInfinity;
-			Control.ColumnDefinitions[2].MaxWidth = double.PositiveInfinity;
-			Control.RowDefinitions[0].MaxHeight = double.PositiveInfinity;
-			Control.RowDefinitions[2].MaxHeight = double.PositiveInfinity;
-		}
+	}
+
+	public override sw.Size MeasureOverride(sw.Size constraint, Func<sw.Size, sw.Size> measure)
+	{
+		SetMaxSizes(Orientation == Orientation.Horizontal ? constraint.Width : constraint.Height);
+		return base.MeasureOverride(constraint, measure);
+	}
+
+	// The fixed panel needs a maximum so it can't grow outside the splitter. It comes from the space being measured
+	// for rather than the last size, so measuring for the preferred size isn't held back by a smaller size it had.
+	void SetMaxSizes(double length)
+	{
+		var available = _isLaidOut ? length - _splitterWidth : double.PositiveInfinity;
+		var max1 = FixedPanel == SplitterFixedPanel.Panel1 ? Math.Max(0, available - Panel2MinimumSize) : double.PositiveInfinity;
+		var max2 = FixedPanel == SplitterFixedPanel.Panel2 ? Math.Max(0, available - Panel1MinimumSize) : double.PositiveInfinity;
+		var horizontal = Orientation == Orientation.Horizontal;
+		// only set when changed, as setting them invalidates the measure
+		SetMax(Control.ColumnDefinitions[0], muc.ColumnDefinition.MaxWidthProperty, horizontal ? max1 : double.PositiveInfinity);
+		SetMax(Control.ColumnDefinitions[2], muc.ColumnDefinition.MaxWidthProperty, horizontal ? max2 : double.PositiveInfinity);
+		SetMax(Control.RowDefinitions[0], muc.RowDefinition.MaxHeightProperty, horizontal ? double.PositiveInfinity : max1);
+		SetMax(Control.RowDefinitions[2], muc.RowDefinition.MaxHeightProperty, horizontal ? double.PositiveInfinity : max2);
+	}
+
+	static void SetMax(mux.DependencyObject definition, mux.DependencyProperty property, double value)
+	{
+		if (!Equals(definition.GetValue(property), value))
+			definition.SetValue(property, value);
 	}
 
 	public int Panel1MinimumSize

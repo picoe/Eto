@@ -36,5 +36,43 @@ namespace Eto.Test.UnitTests.Drawing
 				Assert.That(Rectangle.Round(clip), Is.EqualTo(Rectangle.Round(expectedClip)), "Clip rectangle wasn't translated properly");
 			});
 		}
+
+		[TestCase(false)]
+		[TestCase(true)]
+		public void ClearShouldOnlyAffectClipPath(bool withColor)
+		{
+			using var bitmap = new Bitmap(100, 100, PixelFormat.Format32bppRgba);
+			var clearColor = withColor ? Colors.Red : Colors.Transparent;
+			using (var g = new Graphics(bitmap))
+			{
+				g.FillRectangle(Colors.Lime, 0, 0, 100, 100);
+				using var path = GraphicsPath.GetRoundRect(new RectangleF(0, 0, 100, 100), 40);
+				g.SetClip(path);
+				g.Clear(clearColor);
+			}
+			var inside = bitmap.GetPixel(50, 50);
+			// a transparent pixel's color channels are meaningless
+			if (withColor)
+				Assert.That(inside, Is.EqualTo(clearColor), "Inside the path should be cleared to the color");
+			else
+				Assert.That(inside.Ab, Is.EqualTo(0), "Inside the path should be cleared to transparent");
+			Assert.That(bitmap.GetPixel(2, 2), Is.EqualTo(Colors.Lime), "Outside the path but inside its bounds should be untouched");
+		}
+
+		[Test]
+		public void ClipPathShouldRemainAfterClear()
+		{
+			using var bitmap = new Bitmap(100, 100, PixelFormat.Format32bppRgba);
+			using (var g = new Graphics(bitmap))
+			{
+				g.FillRectangle(Colors.Lime, 0, 0, 100, 100);
+				using var path = GraphicsPath.GetRoundRect(new RectangleF(0, 0, 100, 100), 40);
+				g.SetClip(path);
+				g.Clear();
+				g.FillRectangle(Colors.Blue, 0, 0, 100, 100);
+			}
+			Assert.That(bitmap.GetPixel(50, 50), Is.EqualTo(Colors.Blue), "Inside the path should be drawn");
+			Assert.That(bitmap.GetPixel(2, 2), Is.EqualTo(Colors.Lime), "Outside the path should still be clipped");
+		}
 	}
 }

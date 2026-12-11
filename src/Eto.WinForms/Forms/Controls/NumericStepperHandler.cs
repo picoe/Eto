@@ -71,7 +71,7 @@ namespace Eto.WinForms.Forms.Controls
 
 			bool NumberStringsMatch(string num1, string num2) => string.Compare(TrimNumericString(num1), TrimNumericString(num2), Handler.CultureInfo, CompareOptions.IgnoreCase) == 0;
 
-			void UpdateValue(bool userEdit, bool changing = false)
+			void UpdateValue(bool userEdit)
 			{
 				var h = Handler;
 				if (h?.NeedsFormat == true)
@@ -88,10 +88,11 @@ namespace Eto.WinForms.Forms.Controls
 							if (h.HasFormatString && result > 0 && NumberStringsMatch((-result).ToString(h.ComputedFormatString, h.CultureInfo), Text))
 								result = -result;
 
+							// the typed text is used up, so a Value set later isn't parsed from it again
+							UserEdit = false;
 							Value = Math.Min(Maximum, Math.Max(Minimum, DoubleToDecimal(result)));
 
-							if (changing)
-								ChangingText = true;
+							ChangingText = true;
 							Text = result.ToString(h.ComputedFormatString, h.CultureInfo);
 							return;
 						}
@@ -100,9 +101,9 @@ namespace Eto.WinForms.Forms.Controls
 						if (h.HasFormatString && NumberStringsMatch(0.0.ToString(h.ComputedFormatString, h.CultureInfo), Text))
 						{
 							result = 0;
+							UserEdit = false;
 							Value = Math.Min(Maximum, Math.Max(Minimum, DoubleToDecimal(result)));
-							if (changing)
-								ChangingText = true;
+							ChangingText = true;
 							Text = result.ToString(h.ComputedFormatString, h.CultureInfo);
 							return;
 						}
@@ -112,16 +113,14 @@ namespace Eto.WinForms.Forms.Controls
 						// number to string
 						var val = (double)Value;
 						var format = h.ComputedFormatString;
-						if (changing)
-							ChangingText = true;
+						ChangingText = true;
 						Text = val.ToString(format, h.CultureInfo);
 						return;
 					}
 				}
 				if (!userEdit && string.IsNullOrEmpty(Text))
 				{
-					if (changing)
-						ChangingText = true;
+					ChangingText = true;
 					Text = Value.ToString();
 					return;
 				}

@@ -261,7 +261,12 @@ namespace Eto.WinForms.Forms.Controls
 			get { return new Point(-Control.AutoScrollPosition.X, -Control.AutoScrollPosition.Y); }
 			set
 			{
+				var old = ScrollPosition;
 				Control.AutoScrollPosition = value.ToSD();
+				// WinForms only raises Scroll when the user scrolls
+				var position = ScrollPosition;
+				if (position != old)
+					Callback.OnScroll(Widget, new ScrollEventArgs(position));
 			}
 		}
 
