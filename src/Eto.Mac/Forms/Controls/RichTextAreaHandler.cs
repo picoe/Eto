@@ -250,16 +250,19 @@ namespace Eto.Mac.Forms.Controls
 		public void Clear()
 		{
 			Control.TextStorage.SetString(new NSAttributedString());
+			RemoveUndoActions();
 		}
 
 		public void Delete(Range<int> range)
 		{
 			Control.TextStorage.DeleteRange(range.ToNS());
+			RemoveUndoActions();
 		}
 
 		public void Insert(int position, string text)
 		{
 			Control.TextStorage.Insert(new NSAttributedString(text), (nint)position);
+			RemoveUndoActions();
 		}
 
 		public IEnumerable<RichTextAreaFormat> SupportedFormats
@@ -313,6 +316,7 @@ namespace Eto.Mac.Forms.Controls
 				default:
 					throw new NotSupportedException();
 			}
+			RemoveUndoActions();
 			Callback.OnTextChanged(Widget, EventArgs.Empty);
 		}
 
