@@ -61,6 +61,7 @@ namespace Eto.GtkSharp.Forms.Controls
 			}
 
 			int? realHandleSize;
+			bool handleSizeChanged = true;
 			bool measuringHandleSize;
 
 			/// <summary>
@@ -76,8 +77,9 @@ namespace Eto.GtkSharp.Forms.Controls
 			{
 				get
 				{
-					// not measured yet, ask GTK for our preferred size to calculate it
-					if (realHandleSize == null && !measuringHandleSize)
+					// not measured since it could have changed, ask GTK for our preferred size to calculate it.
+					// GTK may answer from its cache without measuring us again, so keep the last size until then.
+					if (handleSizeChanged && !measuringHandleSize)
 					{
 						measuringHandleSize = true;
 						try
@@ -100,10 +102,13 @@ namespace Eto.GtkSharp.Forms.Controls
 			{
 				// GTK only accounts for the handle when both children are visible
 				if (Child1?.Visible == true && Child2?.Visible == true)
+				{
 					realHandleSize = Math.Max(0, naturalSize - size1 - size2);
+					handleSizeChanged = false;
+				}
 			}
 
-			public void InvalidateHandleSize() => realHandleSize = null;
+			public void InvalidateHandleSize() => handleSizeChanged = true;
 
 			protected override void OnStyleUpdated()
 			{

@@ -15,6 +15,15 @@ namespace Eto.GtkSharp.Forms
 		Window.ICallback Callback { get; }
 	}
 
+	interface IGtkOwnedWindow
+	{
+		// raises Closing on the window and the windows it owns, returning false if any cancelled
+		bool RaiseClosing();
+
+		// closes the window and the windows it owns after their owner's Closing was not cancelled
+		void CloseFromOwner();
+	}
+
 	public class GtkShrinkableVBox : Gtk.Box
 	{
 		public bool Resizable { get; set; }
@@ -69,7 +78,7 @@ namespace Eto.GtkSharp.Forms
 		internal static readonly object ShowShadow_Key = new object();
 	}
 
-	public abstract class GtkWindow<TControl, TWidget, TCallback> : GtkPanel<TControl, TWidget, TCallback>, Window.IHandler, IGtkWindow
+	public abstract class GtkWindow<TControl, TWidget, TCallback> : GtkPanel<TControl, TWidget, TCallback>, Window.IHandler, IGtkWindow, IGtkOwnedWindow
 		where TControl : Gtk.Window
 		where TWidget : Window
 		where TCallback : Window.ICallback
@@ -89,6 +98,8 @@ namespace Eto.GtkSharp.Forms
 		Point? initialLocation;
 		Size minimumSize;
 		WindowState state;
+		// Wayland has no minimized state, so GDK never reports that the window was minimized
+		bool waylandMinimized;
 		WindowStyle style;
 		bool topmost;
 		bool resizable;
@@ -376,7 +387,7 @@ namespace Eto.GtkSharp.Forms
 
 				if (Widget.Loaded)
 				{
-					var diff = WindowDecorationSize;
+					var diff = ResizeDecorationSize;
 					Control.Resize(value.Width - diff.Width, value.Height - diff.Height);
 				}
 				else
@@ -449,7 +460,7 @@ namespace Eto.GtkSharp.Forms
 			}
 			else
 			{
-				size = UserPreferredSize - WindowDecorationSize;
+				size = UserPreferredSize - ResizeDecorationSize;
 			}
 
 			if (size.Width > 0 || size.Height > 0)
@@ -599,6 +610,10 @@ namespace Eto.GtkSharp.Forms
 				var handler = Handler;
 				if (handler == null)
 					return;
+				// the window is focused again once the user restores it
+				var focused = args.Event.ChangedMask.HasFlag(Gdk.WindowState.Focused) && args.Event.NewWindowState.HasFlag(Gdk.WindowState.Focused);
+				if (handler.waylandMinimized && focused)
+					handler.waylandMinimized = false;
 				var windowState = handler.WindowState;
 				if (SkipMaximizedState && windowState != WindowState.FullScreen)
 				{
@@ -607,10 +622,16 @@ namespace Eto.GtkSharp.Forms
 						return;
 				}
 
-				if (windowState != OldState)
+				UpdateState(windowState);
+			}
+
+			internal void UpdateState(WindowState windowState)
+			{
+				var handler = Handler;
+				if (handler != null && windowState != OldState)
 				{
 					OldState = windowState;
-					Handler.Callback.OnWindowStateChanged(Handler.Widget, EventArgs.Empty);
+					handler.Callback.OnWindowStateChanged(handler.Widget, EventArgs.Empty);
 				}
 			}
 
@@ -776,12 +797,63 @@ namespace Eto.GtkSharp.Forms
 		public bool CloseWindow(Action<CancelEventArgs> closing = null)
 		{
 			var args = new CancelEventArgs();
-			Callback.OnClosing(Widget, args);
+			var owned = GetOwnedWindows();
+			RaiseClosing(owned, args);
 			if (!args.Cancel)
 				closing?.Invoke(args);
 			if (!args.Cancel)
-				Callback.OnClosed(Widget, EventArgs.Empty);
+				RaiseClosed(owned);
 			return !args.Cancel;
+		}
+
+		// GTK leaves owned windows open when their owner closes, so they are closed with it like WinForms does:
+		// owned windows are asked first and any of them can cancel, then they close before their owner.
+		List<IGtkOwnedWindow> GetOwnedWindows()
+		{
+			return Application.Instance.Windows
+				.Where(r => ReferenceEquals(r.Owner, Widget) && r.Loaded)
+				.Select(r => r.Handler)
+				.OfType<IGtkOwnedWindow>()
+				.Reverse()
+				.ToList();
+		}
+
+		void RaiseClosing(List<IGtkOwnedWindow> owned, CancelEventArgs args)
+		{
+			foreach (var window in owned)
+			{
+				if (!window.RaiseClosing())
+				{
+					args.Cancel = true;
+					break;
+				}
+			}
+			// still raised when an owned window cancelled, as WinForms does
+			Callback.OnClosing(Widget, args);
+		}
+
+		void RaiseClosed(List<IGtkOwnedWindow> owned)
+		{
+			foreach (var window in owned)
+				window.CloseFromOwner();
+			Callback.OnClosed(Widget, EventArgs.Empty);
+		}
+
+		bool IGtkOwnedWindow.RaiseClosing()
+		{
+			var args = new CancelEventArgs();
+			RaiseClosing(GetOwnedWindows(), args);
+			return !args.Cancel;
+		}
+
+		void IGtkOwnedWindow.CloseFromOwner()
+		{
+			if (!Widget.Loaded)
+				return;
+			RaiseClosed(GetOwnedWindows());
+			Control.Hide();
+			Control.Unrealize();
+			WasClosed = true;
 		}
 
 		static readonly object WasClosedKey = new object();
@@ -962,6 +1034,8 @@ namespace Eto.GtkSharp.Forms
 				var gdkWindow = Control.GetWindow();
 				if (gdkWindow == null)
 					return state;
+				if (waylandMinimized)
+					return WindowState.Minimized;
 
 				// GTK keeps the full screen flag while minimized
 				if (gdkWindow.State.HasFlag(Gdk.WindowState.Iconified))
@@ -974,6 +1048,13 @@ namespace Eto.GtkSharp.Forms
 			}
 			set
 			{
+				if (waylandMinimized)
+				{
+					if (value == WindowState.Minimized)
+						return;
+					waylandMinimized = false;
+					Control.Present();
+				}
 				if (WindowState != value)
 				{
 					state = value;
@@ -1005,6 +1086,7 @@ namespace Eto.GtkSharp.Forms
 							break;
 						case WindowState.Minimized:
 							Control.Iconify();
+							waylandMinimized = IsWaylandDisplay && gdkWindow != null;
 							break;
 						case WindowState.Normal:
 							if (gdkWindow != null)
@@ -1033,6 +1115,10 @@ namespace Eto.GtkSharp.Forms
 							break;
 					}
 				}
+				// GDK won't report a state change when minimizing on Wayland, or when restoring to the state
+				// it still has, so raise it here
+				if (Control.GetWindow() != null && WindowState == value)
+					Connector.UpdateState(value);
 			}
 		}
 
@@ -1186,6 +1272,26 @@ namespace Eto.GtkSharp.Forms
 				if (allocationSize.Width <= 1 || allocationSize.Height <= 1)
 					return Size.Empty;
 				return window.FrameExtents.Size.ToEto() - allocationSize;
+			}
+		}
+
+		/// <summary>
+		/// Size of the decorations around the size given to <see cref="Gtk.Window.Resize"/>, which unlike the window's
+		/// allocation excludes client side decorations (the titlebar and shadow).
+		/// </summary>
+		Size ResizeDecorationSize
+		{
+			get
+			{
+				PrepareForMeasure();
+
+				var window = Control.GetWindow();
+				if (window == null)
+					return Size.Empty;
+				Control.GetSize(out var width, out var height);
+				if (width <= 1 || height <= 1)
+					return Size.Empty;
+				return window.FrameExtents.Size.ToEto() - new Size(width, height);
 			}
 		}
 

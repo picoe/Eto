@@ -4,6 +4,51 @@ namespace Eto.GtkSharp.Forms
 {
 	public class FormHandler : GtkWindow<Gtk.Window, Form, Form.ICallback>, Form.IHandler
 	{
+#if GTK3
+		/// <summary>
+		/// Window that sizes to its content, not to the title of the titlebar GTK adds for client side decorations.
+		/// </summary>
+		/// <remarks>
+		/// When it has no title of its own, that titlebar shows the application name, which would make the window
+		/// wider than its content.  Like other platforms, the title is ellipsized instead.
+		/// </remarks>
+		public class EtoWindow : Gtk.Window
+		{
+			public EtoWindow()
+				: base(Gtk.WindowType.Toplevel)
+			{
+			}
+
+			protected override void OnGetPreferredWidth(out int minimum_width, out int natural_width)
+			{
+				base.OnGetPreferredWidth(out minimum_width, out natural_width);
+				natural_width = WithoutTitleWidth(minimum_width, natural_width);
+			}
+
+			protected override void OnGetPreferredWidthForHeight(int height, out int minimum_width, out int natural_width)
+			{
+				base.OnGetPreferredWidthForHeight(height, out minimum_width, out natural_width);
+				natural_width = WithoutTitleWidth(minimum_width, natural_width);
+			}
+
+			int WithoutTitleWidth(int minimum, int natural)
+			{
+				// a titlebar set by the app is part of its content
+				if (Titlebar != null || Child == null)
+					return natural;
+				var titlebar = AllChildren.OfType<Gtk.HeaderBar>().FirstOrDefault();
+				if (titlebar == null || !titlebar.Visible)
+					return natural;
+
+				titlebar.GetPreferredWidth(out var titleMinimum, out var titleNatural);
+				Child.GetPreferredWidth(out _, out var childNatural);
+				// only remove what the titlebar asks for beyond its minimum and the content
+				var extra = Math.Max(childNatural, titleNatural) - Math.Max(childNatural, titleMinimum);
+				return Math.Max(minimum, natural - extra);
+			}
+		}
+#endif
+
 		public FormHandler(Gtk.Window window)
 		{
 			Control = window;
@@ -11,7 +56,11 @@ namespace Eto.GtkSharp.Forms
 
 		public FormHandler()
 		{
+#if GTK3
+			Control = new EtoWindow();
+#else
 			Control = new Gtk.Window(Gtk.WindowType.Toplevel);
+#endif
 #if GTK2
 			Control.AllowGrow = true;
 #endif
