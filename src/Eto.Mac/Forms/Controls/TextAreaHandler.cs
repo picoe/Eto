@@ -272,9 +272,26 @@ namespace Eto.Mac.Forms.Controls
 			set
 			{
 				Control.Value = value ?? string.Empty;
+				RemoveUndoActions();
 				Control.NeedsDisplay = true;
 				Callback.OnTextChanged(Widget, EventArgs.Empty);
 			}
+		}
+
+		static readonly IntPtr selUndoManager = Selector.GetHandle("undoManager");
+
+		/// <summary>
+		/// Removes this control's undo steps. Call after changing the text without registering undo.
+		/// </summary>
+		protected void RemoveUndoActions()
+		{
+			// Earlier steps refer to ranges of the old text, so undoing one after the text got shorter throws NSRangeException.
+			// They're registered against the text storage, so this leaves other controls' steps in the same undo manager alone.
+			var undoManager = Messaging.GetNSObject<NSUndoManager>(Messaging.IntPtr_objc_msgSend(Control.Handle, selUndoManager));
+			if (undoManager == null)
+				return;
+			Control.BreakUndoCoalescing();
+			undoManager.RemoveAllActions(Control.TextStorage);
 		}
 
 		static readonly object TextColor_Key = new object();
@@ -371,6 +388,7 @@ namespace Eto.Mac.Forms.Controls
 				var newText = value ?? string.Empty;
 				var range = Control.SelectedRange;
 				Control.Replace(range, newText);
+				RemoveUndoActions();
 				range.Length = newText.Length;
 				suppressSelectionChanged--;
 				Control.SetSelectedRange(range);
