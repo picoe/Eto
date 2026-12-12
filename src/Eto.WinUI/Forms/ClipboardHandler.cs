@@ -31,8 +31,18 @@ public class ClipboardHandler : WidgetHandler<object, Clipboard, Clipboard.ICall
 
 	DataStore Read()
 	{
-		return new DataStore { View = Retry(wadt.Clipboard.GetContent) };
+		for (int i = 0; ; i++)
+		{
+			var view = Retry(wadt.Clipboard.GetContent);
+			// apps watching the clipboard open it as soon as it changes, and while they have it the content comes
+			// back without any formats
+			if (view.AvailableFormats.Count > 0 || CountClipboardFormats() == 0 || i >= 10)
+				return new DataStore { View = view };
+			Thread.Sleep(20);
+		}
 	}
+
+	T Read<T>(Func<DataStore, T> read) => Retry(() => read(Read()));
 
 	void Write(Action<DataStore> set)
 	{
@@ -63,25 +73,25 @@ public class ClipboardHandler : WidgetHandler<object, Clipboard, Clipboard.ICall
 
 	public string Text
 	{
-		get => Read().Text!;
+		get => Read(s => s.Text)!;
 		set => Write(s => s.Text = value);
 	}
 
 	public string Html
 	{
-		get => Read().Html!;
+		get => Read(s => s.Html)!;
 		set => Write(s => s.Html = value);
 	}
 
 	public Image Image
 	{
-		get => Read().Image!;
+		get => Read(s => s.Image)!;
 		set => Write(s => s.Image = value);
 	}
 
 	public Uri[] Uris
 	{
-		get => Read().Uris!;
+		get => Read(s => s.Uris)!;
 		set => Write(s => s.Uris = value);
 	}
 
@@ -94,9 +104,9 @@ public class ClipboardHandler : WidgetHandler<object, Clipboard, Clipboard.ICall
 
 	public bool Contains(string type) => Read().Contains(type);
 
-	public byte[] GetData(string type) => Read().GetData(type)!;
+	public byte[] GetData(string type) => Read(s => s.GetData(type))!;
 
-	public string GetString(string type) => Read().GetString(type)!;
+	public string GetString(string type) => Read(s => s.GetString(type))!;
 
 	public void SetData(byte[] value, string type) => Write(s => s.SetData(value, type));
 
@@ -146,4 +156,7 @@ public class ClipboardHandler : WidgetHandler<object, Clipboard, Clipboard.ICall
 
 	[DllImport("user32.dll")]
 	static extern uint GetClipboardSequenceNumber();
+
+	[DllImport("user32.dll")]
+	static extern int CountClipboardFormats();
 }
