@@ -42,6 +42,7 @@ namespace Eto.WinForms.Forms.Controls
 
 			protected override void OnHandleCreated(EventArgs e)
 			{
+				// creating the handle can resize the grid through AutoSize mid-layout, leaving it laid out for its old size
 				var size = Size;
 				base.OnHandleCreated(e);
 				if (Size != size)
