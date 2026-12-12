@@ -11,21 +11,27 @@ namespace Eto.Test.WinUI.UnitTests
 		[Test]
 		public void GetImageShouldCaptureScreenContents()
 		{
-			Shown(form =>
+			ShownAsync(form =>
 			{
 				form.Topmost = true;
 				return new Panel { Size = new Size(100, 100), BackgroundColor = Colors.Red };
 			},
-			panel =>
+			async panel =>
 			{
 				var location = panel.PointToScreen(PointF.Empty);
 				var screen = Screen.FromPoint(location);
 				var rect = new RectangleF(location - screen.Bounds.Location, new SizeF(100, 100));
+				var pixelSize = Size.Ceiling(rect.Size * screen.LogicalPixelSize);
 
-				var image = screen.GetImage(rect) as Bitmap;
+				// Shown doesn't mean the window's first frame is on the screen yet
+				Bitmap image = null;
+				await WaitUntil(() =>
+				{
+					image = screen.GetImage(rect) as Bitmap;
+					return image?.GetPixel(pixelSize.Width / 2, pixelSize.Height / 2) == Colors.Red;
+				}, 2000);
 
 				Assert.That(image, Is.Not.Null);
-				var pixelSize = Size.Ceiling(rect.Size * screen.LogicalPixelSize);
 				Assert.That(image.Size, Is.EqualTo(pixelSize), "image should have the screen's actual pixels");
 				Assert.That(image.GetPixel(pixelSize.Width / 2, pixelSize.Height / 2), Is.EqualTo(Colors.Red));
 			});
