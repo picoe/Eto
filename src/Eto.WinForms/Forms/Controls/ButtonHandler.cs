@@ -8,8 +8,10 @@ namespace Eto.WinForms.Forms.Controls
 
 		protected override Size GetDefaultMinimumSize() => DefaultMinimumSize;
 
-		public class EtoButton : swf.Button
+		public class EtoButton : swf.Button, INativePreferredSize
 		{
+			public ButtonHandler Handler { get; set; }
+
 			public EtoButton()
 			{
 				AutoSizeMode = swf.AutoSizeMode.GrowAndShrink;
@@ -17,7 +19,17 @@ namespace Eto.WinForms.Forms.Controls
 				AutoSize = true;
 			}
 
+			// report the handler's size, including the minimum size, to native containers such as the dialog's button bar
 			public override sd.Size GetPreferredSize(sd.Size proposedSize)
+			{
+				if (Handler?.Widget == null)
+					return GetNativePreferredSize(proposedSize);
+				return this.LogicalToDeviceUnits(Handler.GetPreferredSize(this.DeviceUnitsToLogical(proposedSize), false));
+			}
+
+			sd.Size INativePreferredSize.GetNativePreferredSize(sd.Size proposedSize) => GetNativePreferredSize(proposedSize);
+
+			sd.Size GetNativePreferredSize(sd.Size proposedSize)
 			{
 				var size = base.GetPreferredSize(sd.Size.Empty);
 
@@ -42,7 +54,7 @@ namespace Eto.WinForms.Forms.Controls
 			}
 		}
 
-		protected override EtoButton CreateControl() => new EtoButton();
+		protected override EtoButton CreateControl() => new EtoButton { Handler = this };
 
 	}
 

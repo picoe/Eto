@@ -20,7 +20,7 @@ namespace Eto.WinForms.Forms
 				MinimizeBox = false
 			};
 
-			panelContent = new ContentPanel(this)
+			panelContent = new DialogContentPanel(this)
 			{
 				Dock = swf.DockStyle.Fill,
 				AutoSize = true,
@@ -30,6 +30,8 @@ namespace Eto.WinForms.Forms
 			panelButtons = new swf.TableLayoutPanel
 			{
 				Dock = swf.DockStyle.Bottom,
+				// match the gap the buttons leave on the right, for when they set the dialog's width
+				Padding = new swf.Padding(6, 0, 0, 0),
 				Height = 0
 			};
 			panelButtons.RowStyles.Add(new swf.RowStyle(swf.SizeType.AutoSize));
@@ -40,6 +42,23 @@ namespace Eto.WinForms.Forms
 		}
 
 		public override swf.Control ContainerContentControl => panelContent;
+
+		// WinForms doesn't widen a window for its docked controls, so make the content at least as wide as the buttons
+		class DialogContentPanel : ContentPanel
+		{
+			readonly DialogHandler handler;
+
+			public DialogContentPanel(DialogHandler handler) : base(handler) => this.handler = handler;
+
+			public override sd.Size GetPreferredSize(sd.Size proposedSize)
+			{
+				var size = base.GetPreferredSize(proposedSize);
+				var buttons = handler.panelButtons;
+				if (buttons != null && buttons.Controls.Count > 0)
+					size.Width = Math.Max(size.Width, buttons.GetPreferredSize(sd.Size.Empty).Width);
+				return size;
+			}
+		}
 
 		protected override swf.FormBorderStyle DefaultWindowStyle
 		{
