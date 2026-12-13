@@ -5,7 +5,7 @@ namespace EmbedGtkInEto
 {
 	public class MyNativeWidget : Bin
 	{
-		private VBox vbox1;
+		private Box vbox1;
 
 		private Label label1;
 
@@ -17,9 +17,8 @@ namespace EmbedGtkInEto
 		{
 			Name = "EmbedGtkInEto.MyNativeWidget";
 			// Container child EmbedGtkInEto.MyNativeWidget.Gtk.Container+ContainerChild
-			vbox1 = new VBox();
+			vbox1 = new Box(Orientation.Vertical, 6);
 			vbox1.Name = "vbox1";
-			vbox1.Spacing = 6;
 			// Container child vbox1.Gtk.Box+BoxChild
 			label1 = new global::Gtk.Label();
 			label1.Name = "label1";
