@@ -40,5 +40,36 @@ namespace Eto.Test.WinForms.UnitTests
 				Assert.That(sizes[i].Height, Is.GreaterThanOrEqualTo(minimumSizes[i].Height), $"Height of '{buttons[i].Text}'");
 			}
 		}
+
+		[Test, InvokeOnUI]
+		public void DialogShouldBeWideEnoughForItsButtons()
+		{
+			var buttons = new[] { new Button { Text = "OK" }, new Button { Text = "Cancel" }, new Button { Text = "Help" } };
+			var bounds = new sd.Rectangle[buttons.Length];
+			var clientWidths = new int[buttons.Length];
+
+			// content narrower than the buttons
+			var dialog = new Dialog { Content = new Label { Text = "Hi" } };
+			dialog.PositiveButtons.Add(buttons[0]);
+			dialog.NegativeButtons.Add(buttons[1]);
+			dialog.NegativeButtons.Add(buttons[2]);
+			dialog.Shown += (sender, e) => Application.Instance.AsyncInvoke(() =>
+			{
+				for (int i = 0; i < buttons.Length; i++)
+				{
+					var native = buttons[i].ToNative();
+					bounds[i] = native.Bounds;
+					clientWidths[i] = native.Parent.ClientSize.Width;
+				}
+				dialog.Close();
+			});
+			dialog.ShowModal();
+
+			for (int i = 0; i < buttons.Length; i++)
+			{
+				Assert.That(bounds[i].Left, Is.GreaterThanOrEqualTo(0), $"Left of '{buttons[i].Text}'");
+				Assert.That(bounds[i].Right, Is.LessThanOrEqualTo(clientWidths[i]), $"Right of '{buttons[i].Text}'");
+			}
+		}
 	}
 }
