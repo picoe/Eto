@@ -197,6 +197,15 @@ namespace Eto.Mac.Forms
 		NSWindow Control { get; }
 
 		Window.ICallback Callback { get; }
+
+		/// <summary>
+		/// Closes the window and the windows it owns because its owner is closing, raising a Closing that can't be cancelled.
+		/// </summary>
+#if NET
+		void CloseFromOwner() { }
+#else
+		void CloseFromOwner();
+#endif
 	}
 
 	static class MacWindow
@@ -444,7 +453,7 @@ namespace Eto.Mac.Forms
 			handler.IsClosing = true;
 			if (ApplicationHandler.Instance.ShouldCloseForm(handler.Widget, true))
 			{
-				handler.Callback.OnClosed(handler.Widget, EventArgs.Empty);
+				handler.RaiseClosed();
 #if MONOMAC
 				// AppKit still calls some delegate methods on the window after closing a form (e.g. WillReturnFieldEditor),
 				// causing exceptions trying to recreate the delegate if it has been garbage collected.
@@ -1101,11 +1110,37 @@ namespace Eto.Mac.Forms
 				closing(args);
 			if (!args.Cancel)
 			{
-				Callback.OnClosed(Widget, EventArgs.Empty);
+				RaiseClosed();
 			}
 			IsClosing = false;
 			return !args.Cancel;
 		}
+
+		// AppKit only hides child windows with their parent, so they close with it. They can't cancel it, as one that
+		// hides itself instead of closing would then keep its owner open for good.
+		internal void RaiseClosed()
+		{
+			var owned = Application.Instance.Windows
+				.Where(r => ReferenceEquals(r.Owner, Widget) && r.Loaded)
+				.Select(r => r.Handler)
+				.OfType<IMacWindow>()
+				.Reverse()
+				.ToList();
+			foreach (var window in owned)
+				window.CloseFromOwner();
+			Callback.OnClosed(Widget, EventArgs.Empty);
+		}
+
+		void IMacWindow.CloseFromOwner()
+		{
+			if (!Widget.Loaded || IsClosing)
+				return;
+			Callback.OnClosing(Widget, new CancelEventArgs());
+			CloseControl();
+		}
+
+		// closes the native window without raising Closing, its WillClose raises Closed
+		protected virtual void CloseControl() => Control.Close();
 
 		bool IsClosing
 		{
@@ -1121,7 +1156,7 @@ namespace Eto.Mac.Forms
 			var args = new CancelEventArgs();
 			Callback.OnClosing(Widget, args);
 			if (!args.Cancel)
-				Control.Close();
+				CloseControl();
 		}
 
 		public Eto.Forms.ToolBar ToolBar

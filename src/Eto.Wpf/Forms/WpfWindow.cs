@@ -11,6 +11,15 @@ namespace Eto.Wpf.Forms
 		sw.Window Control { get; }
 
 		void SetOwnerFor(sw.Window child);
+
+		/// <summary>
+		/// Raises Closing on the window and the windows it owns because its owner is closing, which can't be cancelled.
+		/// </summary>
+#if NET
+		void RaiseClosingFromOwner() { }
+#else
+		void RaiseClosingFromOwner();
+#endif
 	}
 
 	public interface IWpfValidateBinding
@@ -453,8 +462,29 @@ namespace Eto.Wpf.Forms
 			IsClosing = !e.Cancel;
 			if (!e.Cancel)
 			{
+				RaiseOwnedClosing();
 				InternalClosing();
 			}
+		}
+
+		// WPF closes owned windows with their owner without raising their Closing. They can't cancel it, as one that
+		// hides itself instead of closing would then keep its owner open for good.
+		void RaiseOwnedClosing()
+		{
+			var owned = Application.Instance.Windows
+				.Where(r => ReferenceEquals(r.Owner, Widget) && r.Loaded)
+				.Select(r => r.Handler)
+				.OfType<IWpfWindow>()
+				.Reverse()
+				.ToList();
+			foreach (var window in owned)
+				window.RaiseClosingFromOwner();
+		}
+
+		void IWpfWindow.RaiseClosingFromOwner()
+		{
+			Callback.OnClosing(Widget, new CancelEventArgs());
+			RaiseOwnedClosing();
 		}
 
 		float LastPixelSize
@@ -1366,6 +1396,8 @@ namespace Eto.Wpf.Forms
 
 		public void SetOwnerFor(sw.Window child)
 		{
+			// WPF refuses an owner without a native window, e.g. when it has not been shown yet
+			var _ = NativeHandle;
 			child.Owner = Control;
 		}
 

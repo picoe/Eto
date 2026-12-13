@@ -205,20 +205,12 @@ namespace Eto.Mac.Forms
 			Widget.Closed -= HandleClosed;
 		}
 
-		public override void Close()
+		protected override void CloseControl()
 		{
+			// a sheet has to be ended before it closes
 			if (session != null && session.IsSheet)
-			{
-				var args = new CancelEventArgs();
-				Callback.OnClosing(Widget, args);
-				if (!args.Cancel)
-				{
-					session.Stop();
-					Control.Close();
-				}
-			}
-			else
-				base.Close();
+				session.Stop();
+			base.CloseControl();
 		}
 
 		protected override bool DefaultSetAsChildWindow => false;

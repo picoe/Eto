@@ -8,6 +8,15 @@ namespace Eto.WinForms.Forms
 		swf.ToolTip ToolTips { get; }
 
 		swf.IWin32Window Win32Window { get; }
+
+		/// <summary>
+		/// Raises Closing on the window and the windows it owns because its owner is closing, which can't be cancelled.
+		/// </summary>
+#if NET
+		void RaiseClosingFromOwner() { }
+#else
+		void RaiseClosingFromOwner();
+#endif
 	}
 
 	public class WindowHandler : Window.IWindowHandler
@@ -475,16 +484,10 @@ namespace Eto.WinForms.Forms
 
 		private void Control_FormClosing(object sender, swf.FormClosingEventArgs e)
 		{
+			// WinForms asks owned forms before their owner and lets them cancel it, but one that hides itself instead of
+			// closing would then keep its owner open for good, so they are told once their owner is certain to close
 			if (e.CloseReason == swf.CloseReason.FormOwnerClosing)
-			{
-				// WinForms never raises FormClosed for owned forms, so close once the owner has (and like Wpf, without letting it cancel the owner)
-				if (Control.Owner is swf.Form owner)
-				{
-					owner.FormClosed -= Owner_FormClosed;
-					owner.FormClosed += Owner_FormClosed;
-				}
 				return;
-			}
 
 			IsClosing = true;
 			var args = new CancelEventArgs(e.Cancel);
@@ -502,8 +505,27 @@ namespace Eto.WinForms.Forms
 			
 			if (!e.Cancel)
 			{
+				RaiseOwnedClosing();
 				InternalClosing();
 			}
+		}
+
+		void RaiseOwnedClosing()
+		{
+			var owned = Application.Instance.Windows
+				.Where(r => ReferenceEquals(r.Owner, Widget) && r.Loaded)
+				.Select(r => r.Handler)
+				.OfType<IWindowHandler>()
+				.Reverse()
+				.ToList();
+			foreach (var window in owned)
+				window.RaiseClosingFromOwner();
+		}
+
+		void IWindowHandler.RaiseClosingFromOwner()
+		{
+			Callback.OnClosing(Widget, new CancelEventArgs());
+			RaiseOwnedClosing();
 		}
 
 		internal virtual void InternalClosing()
@@ -670,13 +692,6 @@ namespace Eto.WinForms.Forms
 				}
 				toolbarHolder.ResumeLayout();
 			}
-		}
-
-		void Owner_FormClosed(object sender, swf.FormClosedEventArgs e)
-		{
-			((swf.Form)sender).FormClosed -= Owner_FormClosed;
-			if (ReferenceEquals(Control.Owner, sender) && Control.IsHandleCreated && !Control.IsDisposed)
-				Close();
 		}
 
 		public void Close()
