@@ -125,6 +125,8 @@ namespace Eto.WinForms.Forms
 		{
 			new swin.WindowInteropHelper(child).Owner = Control;
 		}
+
+		void IWpfWindow.RaiseClosingFromOwner() { }
 #elif WINFORMS
 
     class Win32WindowImplementation : swf.IWin32Window
@@ -147,6 +149,7 @@ namespace Eto.WinForms.Forms
       get { return new Win32WindowImplementation(Control); }
     }
 
+		void IWindowHandler.RaiseClosingFromOwner() { }
 #endif
 
 		public static Window Create(IntPtr window)

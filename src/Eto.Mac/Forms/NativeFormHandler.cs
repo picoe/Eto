@@ -22,7 +22,7 @@ namespace Eto.Mac.Forms
 					AddObserver(NSWindow.DidMoveNotification, n => Callback.OnLocationChanged(Widget, EventArgs.Empty));
 					break;
 				case Window.ClosedEvent:
-					AddObserver(NSWindow.WillCloseNotification, n => Callback.OnClosed(Widget, EventArgs.Empty));
+					AddObserver(NSWindow.WillCloseNotification, n => RaiseClosed());
 					break;
 				case Window.SizeChangedEvent:
 					AddObserver(NSWindow.DidResizeNotification, n => Callback.OnSizeChanged(Widget, EventArgs.Empty));

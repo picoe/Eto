@@ -21,6 +21,44 @@ namespace Eto.Test.Mac.UnitTests
 			});
 		}
 
+		// a native window's delegate isn't Eto's, so owned forms can't cancel it closing, but they should still close with it
+		[Test]
+		public void ClosingNativeOwnerShouldCloseOwnedForms() => Async(async () =>
+		{
+			var nswindow = new NSWindow(new CGRect(100, 100, 300, 300), NSWindowStyle.Titled, NSBackingStore.Buffered, false);
+#if Mac64
+			nswindow.ReleasedWhenClosed = false;
+#endif
+			var owner = nswindow.ToEtoWindow();
+			var owned = new Form { ClientSize = new Size(100, 100), Owner = owner };
+			try
+			{
+				var events = new List<string>();
+				owner.Closed += (sender, e) => events.Add("owner.Closed");
+				owned.Closing += (sender, e) => events.Add("owned.Closing");
+				owned.Closed += (sender, e) => events.Add("owned.Closed");
+
+				nswindow.MakeKeyAndOrderFront(nswindow);
+
+				var ownedShown = WaitEventAsync<EventArgs>(h => owned.Shown += h);
+				var ownedClosed = owned.ShowAsync();
+				await ownedShown;
+
+				nswindow.Close();
+				await Task.WhenAny(ownedClosed, Task.Delay(1000));
+
+				Assert.That(ownedClosed.IsCompleted, Is.True, "#1 The owned form should close along with its native owner");
+				Assert.That(owned.Visible, Is.False, "#2 The owned form should be hidden");
+				Assert.That(events, Is.EqualTo(new[] { "owned.Closing", "owned.Closed", "owner.Closed" }), "#3 The owned form should be told, and close before its owner");
+			}
+			finally
+			{
+				if (owned.Loaded)
+					await CloseAsync(owned);
+				nswindow.Close();
+			}
+		});
+
 		[Test, ManualTest]
 		public void DialogShouldAllowAttachingToNativeWindow()
 		{

@@ -13,6 +13,15 @@ namespace Eto.GtkSharp.Forms
 		Size UserPreferredSize { get; }
 
 		Window.ICallback Callback { get; }
+
+		/// <summary>
+		/// Closes the window and the windows it owns because its owner is closing, raising a Closing that can't be cancelled.
+		/// </summary>
+#if NET
+		void CloseFromOwner() { }
+#else
+		void CloseFromOwner();
+#endif
 	}
 
 	public class GtkShrinkableVBox : Gtk.Box
@@ -780,8 +789,34 @@ namespace Eto.GtkSharp.Forms
 			if (!args.Cancel)
 				closing?.Invoke(args);
 			if (!args.Cancel)
-				Callback.OnClosed(Widget, EventArgs.Empty);
+				RaiseClosed();
 			return !args.Cancel;
+		}
+
+		// GTK leaves owned windows open when their owner closes, so they close with it. They can't cancel it, as one that
+		// hides itself instead of closing would then keep its owner open for good.
+		void RaiseClosed()
+		{
+			var owned = Application.Instance.Windows
+				.Where(r => ReferenceEquals(r.Owner, Widget) && r.Loaded)
+				.Select(r => r.Handler)
+				.OfType<IGtkWindow>()
+				.Reverse()
+				.ToList();
+			foreach (var window in owned)
+				window.CloseFromOwner();
+			Callback.OnClosed(Widget, EventArgs.Empty);
+		}
+
+		void IGtkWindow.CloseFromOwner()
+		{
+			if (!Widget.Loaded)
+				return;
+			Callback.OnClosing(Widget, new CancelEventArgs());
+			RaiseClosed();
+			Control.Hide();
+			Control.Unrealize();
+			WasClosed = true;
 		}
 
 		static readonly object WasClosedKey = new object();
