@@ -947,8 +947,12 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 	/// 
 	/// For a <see cref="Window"/>, it is preferred to set the <see cref="Container.ClientSize"/> instead, as various
 	/// platforms have different sizes of window decorations, toolbars, etc.
+	/// 
+	/// Before the control is loaded, the getter returns the size you set (or -1 for auto sizing).
+	/// Once loaded, it returns the actual size, which may differ from what you set as the container lays it out.
+	/// When adding a control to a window that is already shown, call <see cref="UpdateLayout"/> first to read its actual size.
 	/// </remarks>
-	/// <value>The current size of the control</value>
+	/// <value>The size you set before the control is loaded, otherwise its actual size</value>
 	public virtual Size Size
 	{
 		get { return Handler.Size; }
@@ -1005,6 +1009,7 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 	/// <summary>
 	/// Gets or sets the width of the control size.
 	/// </summary>
+	/// <remarks>Behaves like <see cref="Size"/> before and after the control is loaded.</remarks>
 	public virtual int Width
 	{
 		get => Handler.Width;
@@ -1014,6 +1019,7 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 	/// <summary>
 	/// Gets or sets the height of the control size.
 	/// </summary>
+	/// <remarks>Behaves like <see cref="Size"/> before and after the control is loaded.</remarks>
 	public virtual int Height
 	{
 		get => Handler.Height;
