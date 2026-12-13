@@ -197,6 +197,11 @@ namespace Eto.WinForms.Forms.Controls
 					paintParts &= ~swf.DataGridViewPaintParts.Background;
 				}
 
+				// The grid can paint rows the controller no longer has while reducing RowCount, e.g. when
+				// disconnecting a UI Automation provider pumps messages. UpdateCollection invalidates afterwards.
+				if (rowIndex < 0 || rowIndex >= controller.Count)
+					return;
+
 				var node = controller.GetNodeAtRow(rowIndex);
 				var treeRect = cellBounds;
 				treeRect.X += node.Level * LogicalToDeviceUnits(INDENT_WIDTH);
@@ -313,7 +318,7 @@ namespace Eto.WinForms.Forms.Controls
 
 		public override int GetRowOffset(GridColumnHandler column, int rowIndex)
 		{
-			if (object.ReferenceEquals(column.Widget, this.Widget.Columns[0]))
+			if (rowIndex >= 0 && rowIndex < controller.Count && object.ReferenceEquals(column.Widget, this.Widget.Columns[0]))
 				return LogicalToDeviceUnits(INDENT_WIDTH + controller.LevelAtRow(rowIndex) * INDENT_WIDTH);
 			else
 				return 0;
