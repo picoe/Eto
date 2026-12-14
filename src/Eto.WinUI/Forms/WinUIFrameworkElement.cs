@@ -1,4 +1,5 @@
 using Windows.Security.Cryptography.Certificates;
+using muxi = Microsoft.UI.Xaml.Input;
 
 namespace Eto.WinUI.Forms;
 
@@ -6,6 +7,7 @@ public interface IWinUIFrameworkElement
 {
 	sw.Size MeasureOverride(sw.Size constraint, Func<sw.Size, sw.Size> measure);
 	mux.FrameworkElement ContainerControl { get; }
+	void SetEnabled(bool parentEnabled);
 }
 
 public abstract partial class WinUIFrameworkElement<TControl, TWidget, TCallback> : WidgetHandler<TControl, TWidget, TCallback>, Control.IHandler, IWinUIFrameworkElement
@@ -79,18 +81,90 @@ public abstract partial class WinUIFrameworkElement<TControl, TWidget, TCallback
 	public abstract Color BackgroundColor { get; set; }
 
 
-	public virtual bool Enabled { get; set; }
-	public virtual bool HasFocus => ContainerControl.FocusState != mux.FocusState.Unfocused;
+	static readonly object Enabled_Key = new object();
+	static readonly object ControlEnabled_Key = new object();
+
+	// Enabled is tracked here rather than read from WinUI, which only propagates it between
+	// muc.Control elements in a live tree, so a disabled parent always disables its children.
+	public virtual bool Enabled
+	{
+		get => ControlEnabled;
+		set => SetEnabled(ParentEnabled, value);
+	}
+
+	protected bool ParentEnabled => Widget.VisualParent?.Enabled != false;
+
+	public void SetEnabled(bool parentEnabled) => SetEnabled(parentEnabled, null);
+
+	void SetEnabled(bool parentEnabled, bool? newValue)
+	{
+		var controlEnabled = ControlEnabled;
+		var enabled = Widget.Properties.Get<bool?>(Enabled_Key);
+		if (enabled == null || newValue != null)
+			Widget.Properties.Set<bool?>(Enabled_Key, enabled = newValue ?? controlEnabled);
+
+		var newEnabled = parentEnabled && enabled.Value;
+		if (controlEnabled != newEnabled)
+		{
+			ControlEnabled = newEnabled;
+			Callback.OnEnabledChanged(Widget, EventArgs.Empty);
+		}
+	}
+
+	protected virtual bool ControlEnabled
+	{
+		get => Widget.Properties.Get<bool>(ControlEnabled_Key, true);
+		set
+		{
+			Widget.Properties.Set(ControlEnabled_Key, value, true);
+			SetNativeEnabled(value);
+		}
+	}
+
+	protected virtual void SetNativeEnabled(bool enabled)
+	{
+		if (ContainerControl is muc.Control container)
+			container.IsEnabled = enabled;
+		if (Control is muc.Control control && !ReferenceEquals(control, ContainerControl))
+			control.IsEnabled = enabled;
+	}
+
+	public virtual bool HasFocus
+	{
+		get
+		{
+			var container = ContainerControl;
+			if (container.XamlRoot == null)
+				return false;
+			// focus usually lands on an element inside the container, e.g. a wrapped control or template part
+			var focused = muxi.FocusManager.GetFocusedElement(container.XamlRoot) as mux.DependencyObject;
+			while (focused != null)
+			{
+				if (ReferenceEquals(focused, container))
+					return true;
+				focused = muxm.VisualTreeHelper.GetParent(focused);
+			}
+			return false;
+		}
+	}
 	public virtual bool Visible
 	{
 		get => ContainerControl.Visibility == mux.Visibility.Visible;
 		set => ContainerControl.Visibility = value ? mux.Visibility.Visible : mux.Visibility.Collapsed;
 	}
 	public IEnumerable<string> SupportedPlatformCommands { get; }
-	public Point Location { get; }
+	public Point Location
+	{
+		get
+		{
+			var parent = Widget.VisualParent?.GetContainerControl();
+			if (parent == null || ContainerControl.XamlRoot == null || parent.XamlRoot != ContainerControl.XamlRoot)
+				return Point.Empty;
+			return ContainerControl.TransformToVisual(parent).TransformPoint(new sw.Point(0, 0)).ToEtoPoint();
+		}
+	}
 	public string ToolTip { get; set; }
-	public Cursor Cursor { get; set; }
-	public int TabIndex { get; set; }
+	public int TabIndex { get; set; } = int.MaxValue;
 
 	public virtual bool TabStop
 	{
@@ -98,38 +172,58 @@ public abstract partial class WinUIFrameworkElement<TControl, TWidget, TCallback
 		set => ContainerControl.IsTabStop = value;
 	}
 
-	public virtual IEnumerable<Control> VisualControls { get; }
+	public virtual IEnumerable<Control> VisualControls => Enumerable.Empty<Control>();
 	public virtual bool AllowDrop
 	{
 		get => ContainerControl.AllowDrop;
 		set => ContainerControl.AllowDrop = value;
 	}
-	public bool IsMouseCaptured { get; }
+	public bool IsMouseCaptured => MouseEventElement.PointerCaptures?.Count > 0;
 
-	public bool CaptureMouse()
-	{
-		throw new NotImplementedException();
-	}
+	// WinUI captures a specific pointer, so remember the one behind the mouse event being handled
+	static Microsoft.UI.Xaml.Input.Pointer? s_currentPointer;
 
-	public virtual void DoDragDrop(DataObject data, DragEffects allowedEffects, Image image, PointF cursorOffset)
-	{
-		throw new NotImplementedException();
-	}
+	public bool CaptureMouse() => s_currentPointer != null && MouseEventElement.CapturePointer(s_currentPointer);
 
 	public virtual void Focus()
 	{
-		ContainerControl.Focus(mux.FocusState.Programmatic);
+		var control = FocusControl;
+		if (control.IsLoaded)
+			control.Focus(mux.FocusState.Programmatic);
+		else
+		{
+			// WinUI can only focus an element that is in a live tree
+			control.Loaded -= FocusControl_Loaded;
+			control.Loaded += FocusControl_Loaded;
+		}
 	}
 
-	public Window GetNativeParentWindow()
+	void FocusControl_Loaded(object sender, mux.RoutedEventArgs e)
 	{
-		throw new NotImplementedException();
+		var control = (mux.FrameworkElement)sender;
+		control.Loaded -= FocusControl_Loaded;
+		control.Focus(mux.FocusState.Programmatic);
+	}
+
+	public Window? GetNativeParentWindow()
+	{
+		// only reached when not in an Eto window's control tree, e.g. hosted in a wrapped native window
+		var root = ContainerControl.XamlRoot;
+		return root == null ? null : NativeFormHandler.Find(w => w.Content?.XamlRoot == root);
 	}
 
 	public virtual SizeF GetPreferredSize(SizeF availableSize)
 	{
-		ContainerControl.Measure(availableSize.ToWinUI());
-		return ContainerControl.DesiredSize.ToEto();
+		// a window's content goes live with the window, so it can't be hosted elsewhere
+		var top = (Control)Widget;
+		while (top.VisualParent != null)
+			top = top.VisualParent;
+		if (top is Window)
+		{
+			ContainerControl.Measure(availableSize.ToWinUI());
+			return ContainerControl.DesiredSize.ToEto();
+		}
+		return MeasureHost.Measure(ContainerControl, availableSize.ToWinUI()).ToEto();
 	}
 
 	public virtual void Invalidate(bool invalidateChildren)
@@ -162,23 +256,60 @@ public abstract partial class WinUIFrameworkElement<TControl, TWidget, TCallback
 
 	public virtual PointF PointFromScreen(PointF point)
 	{
-		throw new NotImplementedException();
+		if (!Widget.Loaded)
+			return point;
+
+		var root = ContainerControl.XamlRoot?.Content as mux.UIElement;
+		if (root == null)
+			return point;
+
+		var windowPosition = GetWindowScreenPosition();
+		if (windowPosition == null)
+			return point;
+
+		var rootPoint = point - ScreenHandler.PhysicalToLogical(windowPosition.Value);
+		return root.TransformToVisual(ContainerControl).TransformPoint(rootPoint.ToWinUI()).ToEto();
 	}
 
 	public virtual PointF PointToScreen(PointF point)
 	{
-		throw new NotImplementedException();
-		//ContainerControl.TransformToVisual()
+		if (!Widget.Loaded)
+			return point;
+
+		var root = ContainerControl.XamlRoot?.Content as mux.UIElement;
+		if (root == null)
+			return point;
+
+		var windowPosition = GetWindowScreenPosition();
+		if (windowPosition == null)
+			return point;
+
+		var rootPoint = ContainerControl.TransformToVisual(root).TransformPoint(point.ToWinUI()).ToEto();
+		return ScreenHandler.PhysicalToLogical(windowPosition.Value) + rootPoint;
 	}
 
-	public void ReleaseMouseCapture()
+	public void ReleaseMouseCapture() => MouseEventElement.ReleasePointerCaptures();
+
+	public virtual void AddGesture(Gesture item)
 	{
-		throw new NotImplementedException();
+		if (item == null)
+			throw new ArgumentNullException(nameof(item));
+		if (((IHandlerSource)item).Handler is not Controls.IWinUIGestureHandler handler)
+			throw new NotSupportedException($"Gesture '{item.GetType().FullName}' is not supported on WinUI");
+		handler.AttachTo(MouseEventElement);
 	}
 
-	public virtual void AddGesture(Gesture item) { }
-	public virtual void ClearGestures() { }
-	public virtual void RemoveGesture(Gesture item) { }
+	public virtual void ClearGestures()
+	{
+		foreach (var gesture in Widget.Gestures)
+			RemoveGesture(gesture);
+	}
+
+	public virtual void RemoveGesture(Gesture item)
+	{
+		if (((IHandlerSource?)item)?.Handler is Controls.IWinUIGestureHandler handler)
+			handler.Detach();
+	}
 
 	public virtual void ResumeLayout()
 	{
@@ -186,13 +317,14 @@ public abstract partial class WinUIFrameworkElement<TControl, TWidget, TCallback
 
 	public virtual void SetParent(Container oldParent, Container newParent)
 	{
+		SetEnabled(ParentEnabled);
 	}
 
 	public virtual void SuspendLayout()
 	{
 	}
 
-	public virtual void UpdateLayout() => ContainerControl.InvalidateMeasure();
+	public virtual void UpdateLayout() => ContainerControl.UpdateLayout();
 
 	public virtual sw.Size MeasureOverride(sw.Size constraint, Func<sw.Size, sw.Size> measure)
 	{
@@ -314,17 +446,242 @@ public abstract partial class WinUIFrameworkElement<TControl, TWidget, TCallback
 
 	protected virtual mux.FrameworkElement MouseEventElement => ContainerControl;
 
-	public ContextMenu ContextMenu { get; set; }
+	/// <summary>Raises MouseDown/MouseUp even when the native control handles the press, as a button does for its click.</summary>
+	protected virtual bool UseHandledMouseEvents => false;
+
+	ContextMenu _contextMenu;
+	public ContextMenu ContextMenu
+	{
+		get => _contextMenu;
+		set
+		{
+			_contextMenu = value;
+			ContainerControl.ContextFlyout = value?.ControlObject as muc.MenuFlyout;
+		}
+	}
 
 	public override void AttachEvent(string id)
 	{
 		switch (id)
 		{
 			case Eto.Forms.Control.MouseDownEvent:
-				//MouseEventElement.
+				if (UseHandledMouseEvents)
+					MouseEventElement.AddHandler(mux.UIElement.PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler(HandlePointerPressed), true);
+				else
+					MouseEventElement.PointerPressed += HandlePointerPressed;
+				HandleEvent(Eto.Forms.Control.MouseUpEvent);
+				break;
+			case Eto.Forms.Control.MouseUpEvent:
+				if (UseHandledMouseEvents)
+					MouseEventElement.AddHandler(mux.UIElement.PointerReleasedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler(HandlePointerReleased), true);
+				else
+					MouseEventElement.PointerReleased += HandlePointerReleased;
+				HandleEvent(Eto.Forms.Control.MouseDownEvent);
+				break;
+			case Eto.Forms.Control.MouseMoveEvent:
+				MouseEventElement.PointerMoved += HandlePointerMoved;
+				break;
+			case Eto.Forms.Control.MouseEnterEvent:
+				MouseEventElement.PointerEntered += HandlePointerEntered;
+				break;
+			case Eto.Forms.Control.MouseLeaveEvent:
+				HandleEvent(Eto.Forms.Control.MouseEnterEvent);
+				MouseEventElement.PointerExited += HandlePointerExited;
+				break;
+			case Eto.Forms.Control.MouseWheelEvent:
+				MouseEventElement.PointerWheelChanged += HandlePointerWheelChanged;
+				break;
+			case Eto.Forms.Control.MouseDoubleClickEvent:
+				MouseEventElement.DoubleTapped += HandleDoubleTapped;
+				break;
+			case Eto.Forms.Control.ThemeChangedEvent:
+				ContainerControl.ActualThemeChanged += (sender, e) => Callback.OnThemeChanged(Widget, EventArgs.Empty);
+				break;
+			case Eto.Forms.Control.EnabledChangedEvent:
+				// raised by SetEnabled
+				break;
+			case Eto.Forms.Control.SizeChangedEvent:
+				ContainerControl.SizeChanged += (sender, e) => Callback.OnSizeChanged(Widget, EventArgs.Empty);
+				break;
+			case Eto.Forms.Control.GotFocusEvent:
+				ContainerControl.GotFocus += (sender, e) => Callback.OnGotFocus(Widget, EventArgs.Empty);
+				break;
+			case Eto.Forms.Control.LostFocusEvent:
+				ContainerControl.LostFocus += (sender, e) => Callback.OnLostFocus(Widget, EventArgs.Empty);
+				break;
+			default:
+				if (!AttachInputEvent(id))
+					base.AttachEvent(id);
 				break;
 		}
-		base.AttachEvent(id);
+	}
+
+	void HandlePointerPressed(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+	{
+		if (Control == null)
+			return;
+
+		s_currentPointer = e.Pointer;
+		var args = CreateMouseButtonEventArgs(e, isPressed: true);
+		Callback.OnMouseDown(Widget, args);
+		if (args.Handled)
+			e.Handled = true;
+	}
+
+	void HandlePointerReleased(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+	{
+		if (Control == null)
+			return;
+
+		var args = CreateMouseButtonEventArgs(e, isPressed: false);
+		Callback.OnMouseUp(Widget, args);
+		if (args.Handled)
+			e.Handled = true;
+	}
+
+	void HandlePointerMoved(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+	{
+		if (Control == null)
+			return;
+
+		s_currentPointer = e.Pointer;
+		var args = CreateMouseEventArgs(e);
+		Callback.OnMouseMove(Widget, args);
+		e.Handled = args.Handled;
+	}
+
+	void HandlePointerEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+	{
+		if (Control == null)
+			return;
+
+		var args = CreateMouseEventArgs(e);
+		Callback.OnMouseEnter(Widget, args);
+		e.Handled = args.Handled;
+	}
+
+	void HandlePointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+	{
+		if (Control == null)
+			return;
+
+		var args = CreateMouseEventArgs(e);
+		Callback.OnMouseLeave(Widget, args);
+		e.Handled = args.Handled;
+	}
+
+	void HandlePointerWheelChanged(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+	{
+		if (Control == null)
+			return;
+
+		var args = CreateMouseWheelEventArgs(e);
+		Callback.OnMouseWheel(Widget, args);
+		e.Handled = args.Handled;
+	}
+
+	void HandleDoubleTapped(object sender, Microsoft.UI.Xaml.Input.DoubleTappedRoutedEventArgs e)
+	{
+		if (Control == null)
+			return;
+
+		var args = new MouseEventArgs(
+			MouseButtons.Primary,
+			GetModifierKeys(),
+			e.GetPosition(MouseEventElement).ToEto());
+		Callback.OnMouseDoubleClick(Widget, args);
+		e.Handled = args.Handled;
+	}
+
+	MouseEventArgs CreateMouseButtonEventArgs(Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e, bool isPressed)
+	{
+		var point = e.GetCurrentPoint(MouseEventElement);
+		SetLastPointerPoint(point);
+		var location = point.Position.ToEto();
+		var buttons = GetChangedMouseButtons(point.Properties.PointerUpdateKind, isPressed);
+		if (buttons == MouseButtons.None)
+			buttons = GetPressedMouseButtons(point.Properties);
+
+		return new MouseEventArgs(buttons, GetModifierKeys(e.KeyModifiers), location, pressure: GetPressure(point));
+	}
+
+	MouseEventArgs CreateMouseEventArgs(Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+	{
+		var point = e.GetCurrentPoint(MouseEventElement);
+		SetLastPointerPoint(point);
+		return new MouseEventArgs(
+			GetPressedMouseButtons(point.Properties),
+			GetModifierKeys(e.KeyModifiers),
+			point.Position.ToEto(),
+			pressure: GetPressure(point));
+	}
+
+	MouseEventArgs CreateMouseWheelEventArgs(Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+	{
+		var point = e.GetCurrentPoint(MouseEventElement);
+		return new MouseEventArgs(
+			GetPressedMouseButtons(point.Properties),
+			GetModifierKeys(e.KeyModifiers),
+			point.Position.ToEto(),
+			Controls.GestureHelper.GetWheelDelta(point.Properties),
+			GetPressure(point));
+	}
+
+	static MouseButtons GetPressedMouseButtons(Microsoft.UI.Input.PointerPointProperties properties)
+	{
+		var buttons = MouseButtons.None;
+		if (properties.IsLeftButtonPressed)
+			buttons |= MouseButtons.Primary;
+		if (properties.IsRightButtonPressed)
+			buttons |= MouseButtons.Alternate;
+		if (properties.IsMiddleButtonPressed)
+			buttons |= MouseButtons.Middle;
+		return buttons;
+	}
+
+	static MouseButtons GetChangedMouseButtons(Microsoft.UI.Input.PointerUpdateKind updateKind, bool isPressed)
+	{
+		return updateKind switch
+		{
+			Microsoft.UI.Input.PointerUpdateKind.LeftButtonPressed when isPressed => MouseButtons.Primary,
+			Microsoft.UI.Input.PointerUpdateKind.LeftButtonReleased when !isPressed => MouseButtons.Primary,
+			Microsoft.UI.Input.PointerUpdateKind.RightButtonPressed when isPressed => MouseButtons.Alternate,
+			Microsoft.UI.Input.PointerUpdateKind.RightButtonReleased when !isPressed => MouseButtons.Alternate,
+			Microsoft.UI.Input.PointerUpdateKind.MiddleButtonPressed when isPressed => MouseButtons.Middle,
+			Microsoft.UI.Input.PointerUpdateKind.MiddleButtonReleased when !isPressed => MouseButtons.Middle,
+			_ => MouseButtons.None
+		};
+	}
+
+	static float GetPressure(Microsoft.UI.Input.PointerPoint point)
+	{
+		var pressure = point.Properties.Pressure;
+		return pressure > 0 ? pressure : 1f;
+	}
+
+	static Keys GetModifierKeys() => Keys.None;
+
+	static Keys GetModifierKeys(Windows.System.VirtualKeyModifiers modifiers)
+	{
+		var keys = Keys.None;
+		if (modifiers.HasFlag(Windows.System.VirtualKeyModifiers.Control))
+			keys |= Keys.Control;
+		if (modifiers.HasFlag(Windows.System.VirtualKeyModifiers.Shift))
+			keys |= Keys.Shift;
+		if (modifiers.HasFlag(Windows.System.VirtualKeyModifiers.Menu))
+			keys |= Keys.Alt;
+		if (modifiers.HasFlag(Windows.System.VirtualKeyModifiers.Windows))
+			keys |= Keys.Application;
+		return keys;
+	}
+
+	PointF? GetWindowScreenPosition()
+	{
+		if (Widget.ParentWindow?.Handler is not IWinUIWindow window)
+			return null;
+
+		var position = window.Control.AppWindow.Position;
+		return new PointF(position.X, position.Y);
 	}
 
 }

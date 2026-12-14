@@ -7,8 +7,19 @@
     <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsPackageType>None</WindowsPackageType>
     <PackageId>Eto.Platform.WinUI</PackageId>
+    <Title>Eto.Forms - WinUI Platform</Title>
+    <Description>WinUI 3 Platform for the Eto.Forms UI Framework</Description>
+    <PackageTags>cross platform gui ui framework desktop winui eto.forms</PackageTags>
+    <PackageDescription>
+This is the WinUI 3 platform for Eto.Forms UI Framework, using the Windows App SDK.
+
+Include this along with your Eto.Forms application to provide a WinUI interface for your Windows users. It is not detected automatically, so create your application with it explicitly, e.g. new Application(new Eto.WinUI.Platform()).
+
+You do not need to use any of the classes of this assembly (unless customizing the WinUI functionality of the platform), and should just use the UI controls from the Eto assembly.
+    </PackageDescription>
     <DefineConstants>$(DefineConstants);WINUI</DefineConstants>
     <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -23,13 +34,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="CommunityToolkit.WinUI.Controls.ColorPicker" Version="8.2.250402" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.ColorPicker" Version="8.2.251219" />
     <PackageReference Include="CommunityToolkit.WinUI.UI.Controls.DataGrid" Version="7.1.2" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.250410001-experimental1" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.3916" />
-    <PackageReference Include="CommunityToolkit.WinUI.Controls.Sizers" Version="8.2.250402" />
-    <PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.2.250402" />
-    <PackageReference Include="CommunityToolkit.WinUI.Helpers" Version="8.2.250402" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.5" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Sizers" Version="8.2.251219" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" Version="8.2.251219" />
+    <PackageReference Include="CommunityToolkit.WinUI.Helpers" Version="8.2.251219" />
+    <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -37,8 +49,29 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Eto.Mac\Drawing\SplineHelper.cs">
+      <Link>Drawing\SplineHelper.cs</Link>
+    </Compile>
+    <Compile Include="..\Shared\FixedMaskedTextProviderHandler.cs">
+      <Link>Forms\FixedMaskedTextProviderHandler.cs</Link>
+    </Compile>
     <Compile Include="..\Shared\Win32ApplicationIcon.cs">
       <Link>Win32ApplicationIcon.cs</Link>
+    </Compile>
+    <Compile Include="..\Shared\BaseBitmapData.cs">
+      <Link>Drawing\BaseBitmapData.cs</Link>
+    </Compile>
+    <Compile Include="..\Shared\GradientHelper.cs">
+      <Link>Drawing\GradientHelper.cs</Link>
+    </Compile>
+    <Compile Include="..\Shared\WebViewHtmlServer.cs">
+      <Link>Forms\Controls\WebViewHtmlServer.cs</Link>
+    </Compile>
+    <Compile Include="..\Shared\WeakEventListener.cs">
+      <Link>WeakEventListener.cs</Link>
+    </Compile>
+    <Compile Include="..\Eto.WinForms\CustomControls\TreeController.cs">
+      <Link>CustomControls\TreeController.cs</Link>
     </Compile>
   </ItemGroup>
 

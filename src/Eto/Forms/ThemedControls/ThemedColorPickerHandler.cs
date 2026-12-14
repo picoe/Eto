@@ -23,12 +23,29 @@ public class ThemedColorPickerHandler : ThemedControlHandler<Control, ColorPicke
 	/// </summary>
 	public ThemedColorPickerHandler()
 	{
-		var drawable = new Drawable { Size = new Size(44, 23) };
+		var drawable = new Drawable { Size = new Size(44, 23), CanFocus = true };
 		drawable.Paint += Drawable_Paint;
 		Control = drawable;
 		Control.MouseDown += Control_MouseDown;
 		Control.MouseUp += Control_MouseUp;
 		Control.EnabledChanged += Control_EnabledChanged;
+		Control.KeyDown += Control_KeyDown;
+		Control.GotFocus += Control_FocusChanged;
+		Control.LostFocus += Control_FocusChanged;
+	}
+
+	private void Control_FocusChanged(object sender, EventArgs e)
+	{
+		Invalidate(false);
+	}
+
+	private void Control_KeyDown(object sender, KeyEventArgs e)
+	{
+		if (Enabled && e.Modifiers == Keys.None && (e.Key == Keys.Space || e.Key == Keys.Enter))
+		{
+			e.Handled = true;
+			ShowColorDialog();
+		}
 	}
 
 	private void Control_EnabledChanged(object sender, EventArgs e)
@@ -46,8 +63,15 @@ public class ThemedColorPickerHandler : ThemedControlHandler<Control, ColorPicke
 
 		var outlineRect = rect;
 		outlineRect.Size -= 1;
-		g.DrawRectangle(Enabled ? EnabledBorderColor : DisabledBorderColor, outlineRect);
-
+		if (HasFocus)
+		{
+			// two pixels wide so it stands out from the normal border
+			g.DrawRectangle(SystemColors.Highlight, outlineRect);
+			outlineRect.Inflate(-1, -1);
+			g.DrawRectangle(SystemColors.Highlight, outlineRect);
+		}
+		else
+			g.DrawRectangle(Enabled ? EnabledBorderColor : DisabledBorderColor, outlineRect);
 
 		var rectInner = rect;
 		var innerSpacing = Math.Max(0, Math.Min(6, (Math.Min(rect.Width, rect.Height) - 6) / 2));
@@ -103,29 +127,33 @@ public class ThemedColorPickerHandler : ThemedControlHandler<Control, ColorPicke
 		if (Enabled && e.Buttons == MouseButtons.Primary && new RectangleF(Size).Contains(e.Location))
 		{
 			e.Handled = true;
-
-			var dlg = new ColorDialog
-			{
-				AllowAlpha = AllowAlpha,
-				Color = Color
-			};
-			dlg.ColorChanged += (sender2, e2) =>
-			{
-				Color = dlg.Color;
-			};
-
-			_isActive = true;
-			Invalidate(false);
-
-			var lastColor = Color;
-
-			var result = dlg.ShowDialog(Control);
-			if (result == DialogResult.Cancel || result == DialogResult.Abort)
-				Color = lastColor;
-
-			_isActive = false;
-			Invalidate(false);
+			ShowColorDialog();
 		}
+	}
+
+	void ShowColorDialog()
+	{
+		var dlg = new ColorDialog
+		{
+			AllowAlpha = AllowAlpha,
+			Color = Color
+		};
+		dlg.ColorChanged += (sender2, e2) =>
+		{
+			Color = dlg.Color;
+		};
+
+		_isActive = true;
+		Invalidate(false);
+
+		var lastColor = Color;
+
+		var result = dlg.ShowDialog(Control);
+		if (result == DialogResult.Cancel || result == DialogResult.Abort)
+			Color = lastColor;
+
+		_isActive = false;
+		Invalidate(false);
 	}
 
 	private void Control_MouseDown(object sender, MouseEventArgs e)

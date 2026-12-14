@@ -27,7 +27,10 @@ internal static class Program
 		yield return typeof(Program).Assembly;
 
 		yield return typeof(Eto.Test.MainForm).Assembly;
-#if WINDOWS || NETFRAMEWORK
+#if WINUI
+		// WinUI-specific fixtures from test/Eto.Test.WinUI/UnitTests
+		yield return typeof(Eto.Test.WinUI.UnitTests.CheckBoxTests).Assembly;
+#elif WINDOWS || NETFRAMEWORK
 		if (Platform.Instance.IsWpf)
 		{
 			// WPF-specific fixtures from test/Eto.Test.Wpf/UnitTests
@@ -66,7 +69,10 @@ internal static class Program
 	/// </summary>
 	static void RegisterTestInput(Platform platform)
 	{
-#if WINDOWS || NETFRAMEWORK
+#if WINUI
+		if (platform is Eto.WinUI.Platform)
+			platform.Add<ITestInput>(() => new Eto.Test.WinUI.TestInput());
+#elif WINDOWS || NETFRAMEWORK
 		if (platform.IsWpf)
 			platform.Add<ITestInput>(() => new Eto.Test.Wpf.TestInput());
 		else if (platform.IsWinForms)
@@ -105,7 +111,11 @@ internal static class Program
 				{
 					switch (platformName.ToLowerInvariant())
 					{
-#if WINDOWS || NETFRAMEWORK
+#if WINUI
+						case "winui":
+							platform = new Eto.WinUI.Platform();
+							break;
+#elif WINDOWS || NETFRAMEWORK
 						case "wpf":
 							platform = new Eto.Wpf.Platform();
 							break;
@@ -136,7 +146,12 @@ internal static class Program
 		}
 		
 		if (platform == null)
+#if WINUI
+			// WinUI is never auto-detected, and is the only backend this build references
+			platform = new Eto.WinUI.Platform();
+#else
 			platform = Platform.Detect;
+#endif
 
 		RegisterTestInput(platform);
 
@@ -166,6 +181,18 @@ internal static class Program
 
 		app.Initialized += (sender, e) =>
 		{
+#if WINUI
+			// An exception escaping a WinUI event handler fails the whole process, so report it and carry on
+			// with the run instead; the test it came from will usually fail or time out on its own.
+			if (app.ControlObject is Microsoft.UI.Xaml.Application winuiApplication)
+			{
+				winuiApplication.UnhandledException += (s, args) =>
+				{
+					Console.Error.WriteLine($"Unhandled exception on the UI thread: {args.Exception}");
+					args.Handled = true;
+				};
+			}
+#endif
 			var context = SynchronizationContext.Current;
 			_ = Task.Run(async () =>
 			{
@@ -190,18 +217,24 @@ internal static class Program
 	// which surfaces as a fatal FileLoadException during layout and crashes the test. Registering our own handler
 	// FIRST (before NUnit's) lets us short-circuit those Eto theme probes with the normal FileNotFoundException so
 	// WPF falls back cleanly and NUnit's broken handler never runs.
-	// Same off Windows for WPF itself: ICommand's [TypeConverter] names a PresentationFramework type, so
-	// TypeDescriptor.GetConverter(typeof(ICommand)) (which compiled xeto calls) probes for it.
+	// Same off Windows and in the WinUI build for WPF itself: ICommand's [TypeConverter] names a PresentationFramework
+	// type, so TypeDescriptor.GetConverter(typeof(ICommand)) (which compiled xeto and Json.NET call) probes for it, and
+	// NUnit's handler would otherwise load it from whichever desktop runtime it finds, which can't load its WindowsBase.
 	static void AvoidThemeSatelliteResolverCrash()
 	{
 #if NET
+#if WINUI
+		const bool hasWpf = false;
+#else
+		var hasWpf = OperatingSystem.IsWindows();
+#endif
 		AssemblyLoadContext.Default.Resolving += (context, name) =>
 		{
 			var n = name.Name;
 			if (n != null && n.StartsWith("Eto.", StringComparison.Ordinal) && WpfThemeSuffixes.Any(s => n.EndsWith(s, StringComparison.Ordinal)))
 				throw new FileNotFoundException($"Eto theme satellite '{n}' does not exist; using generic theme.");
-			if (!OperatingSystem.IsWindows() && WpfAssemblies.Contains(n))
-				throw new FileNotFoundException($"WPF assembly '{n}' is only available on Windows.");
+			if (!hasWpf && WpfAssemblies.Contains(n))
+				throw new FileNotFoundException($"WPF assembly '{n}' is not available in this build.");
 			return null;
 		};
 #endif

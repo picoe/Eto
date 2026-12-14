@@ -362,5 +362,22 @@ namespace Eto.Test.UnitTests.Forms.Controls
 	[TestFixture]
 	public class TextStepperTests : TextBoxBase<TextStepper>
 	{
+		[Test]
+		public void DefaultSizeShouldLeaveAboutAsMuchRoomToEditAsTextBox()
+		{
+			TextBox textBox = null;
+			Shown(form =>
+			{
+				textBox = new TextBox();
+				var textStepper = new TextStepper();
+				form.Content = new StackLayout { HorizontalContentAlignment = HorizontalAlignment.Left, Items = { textBox, textStepper } };
+				return textStepper;
+			}, textStepper =>
+			{
+				var textBoxRoom = textBox.Width - textBox.TextInset.Horizontal;
+				var textStepperRoom = textStepper.Width - textStepper.TextInset.Horizontal;
+				Assert.That(textStepperRoom, Is.GreaterThanOrEqualTo(textBoxRoom * 0.8), "TextStepper should leave about as much room to edit as a TextBox");
+			});
+		}
 	}
 }

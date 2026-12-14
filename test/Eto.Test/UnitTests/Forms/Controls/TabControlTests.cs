@@ -34,6 +34,27 @@ namespace Eto.Test.UnitTests.Forms.Controls
 		}
 
 		[Test]
+		public void EmptyTabControlAddedToShownFormShouldHaveNoSelection()
+		{
+			int changed = 0;
+			ShownAsync(form => new Panel(), async panel =>
+			{
+				var tabControl = new TabControl();
+				var shown = false;
+				tabControl.Shown += (sender, e) => shown = true;
+				tabControl.SelectedIndexChanged += (sender, e) => changed++;
+				panel.Content = tabControl;
+				await WaitUntil(() => shown, 1000);
+				// let the native control finish loading
+				await Task.Delay(100);
+
+				Assert.That(tabControl.SelectedIndex, Is.EqualTo(-1), "#1");
+				Assert.That(tabControl.SelectedPage, Is.Null, "#2");
+				Assert.That(changed, Is.EqualTo(0), "#3");
+			});
+		}
+
+		[Test]
 		public void HiddenFirstPageShouldNotBeSelectedInitially()
 		{
 			TabControl tabControl = null;

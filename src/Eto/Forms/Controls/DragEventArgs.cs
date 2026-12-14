@@ -111,7 +111,7 @@ public class DragEventArgs : EventArgs
 	/// <remarks>
 	/// Note that some platforms may not support this, as it is only a hint for drag/drop operations.
 	/// Use <see cref="SupportsDropDescription"/> to determine if the platform supports it.
-	/// Currently works only in Wpf, and WinForms.
+	/// Currently works only in Wpf, WinForms, and WinUI.
 	/// </remarks>
 	/// <param name="format">Format string, include <c>{0}</c> in the string for the inner parameter</param>
 	/// <param name="inner">Optional inner parameter to be highlighted from the rest of the string.</param>

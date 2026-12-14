@@ -91,5 +91,28 @@ namespace Eto.Test.UnitTests.Forms.Layout
 			});
 		}
 		
+		[TestCase(0, 0)]
+		[TestCase(150, 0)]
+		[TestCase(0, 100)]
+		[TestCase(150, 100)]
+		public void ChildTableShouldUseExplicitSizeAndLocation(int x, int y)
+		{
+			ShownAsync(form =>
+			{
+				form.ClientSize = new Size(400, 300);
+				var table = new TableLayout(new TableRow(new Label { Text = "Text" }));
+				table.Size = new Size(200, 150);
+				var layout = new PixelLayout();
+				layout.Add(table, x, y);
+				return layout;
+			},
+			async layout =>
+			{
+				var table = layout.Children.First();
+				var expected = new Rectangle(x, y, 200, 150);
+				await WaitUntil(() => table.Bounds == expected, 1000);
+				Assert.That(table.Bounds, Is.EqualTo(expected));
+			});
+		}
 	}
 }

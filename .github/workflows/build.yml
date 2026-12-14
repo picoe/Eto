@@ -112,6 +112,31 @@ jobs:
       shell: pwsh
       run: ./build/TestSummary.ps1 -Title "Unit tests (WinForms)" -ResultsRoot artifacts/log -FileName winforms.trx
 
+    # The WinUI tests run unpackaged, so they need the Windows App SDK runtime installed, which the
+    # runner doesn't have. Install the one matching the version Eto.WinUI builds against.
+    - name: Install Windows App SDK runtime
+      if: ${{ !cancelled() }}
+      shell: pwsh
+      run: |
+        $version = (([xml](Get-Content src/Eto.WinUI/Eto.WinUI.csproj)).Project.ItemGroup.PackageReference | Where-Object Include -eq 'Microsoft.WindowsAppSDK').Version
+        $channel = ($version -split '\.')[0..1] -join '.'
+        $installer = Join-Path $env:RUNNER_TEMP windowsappruntimeinstall-x64.exe
+        Invoke-WebRequest "https://aka.ms/windowsappsdk/$channel/latest/windowsappruntimeinstall-x64.exe" -OutFile $installer
+        $process = Start-Process $installer -ArgumentList '--quiet' -Wait -PassThru
+        if ($process.ExitCode -ne 0) { throw "Windows App SDK $channel runtime install failed with exit code $($process.ExitCode)" }
+
+    # Reported but not yet failing the build while the WinUI backend is still being filled in.
+    - name: Run unit tests (WinUI)
+      if: ${{ !cancelled() }}
+      timeout-minutes: 30
+      continue-on-error: true
+      run: dotnet test --project test/Eto.Test.UnitTests/Eto.Test.UnitTests.csproj -f net10.0-windows10.0.22621 -c ${{ env.BuildConfiguration }} --no-build --filter "TestCategory!=ManualTest" --results-directory artifacts/log -- --platform=winui --report-trx --report-trx-filename winui.trx
+
+    - name: Test summary (WinUI)
+      if: ${{ always() }}
+      shell: pwsh
+      run: ./build/TestSummary.ps1 -Title "Unit tests (WinUI)" -ResultsRoot artifacts/log -FileName winui.trx
+
     - name: Upload log files
       if: ${{ failure() }}
       uses: actions/upload-artifact@v7

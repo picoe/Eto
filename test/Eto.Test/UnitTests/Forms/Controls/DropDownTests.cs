@@ -142,6 +142,57 @@ namespace Eto.Test.UnitTests.Forms.Controls
 		}
 
 		[Test]
+		public void DropDownShouldKeepItsWidthWhenOpen()
+		{
+			Form form = null;
+			var opened = false;
+			ShownAsync(f =>
+			{
+				form = f;
+				var dropDown = new DropDown { Items = { "First Item", "Second Item" }, SelectedIndex = 0 };
+				dropDown.DropDownOpening += (sender, e) => opened = true;
+				f.Content = new StackLayout { Orientation = Orientation.Horizontal, Items = { dropDown, "After" } };
+				return dropDown;
+			}, async dropDown =>
+			{
+				var closedWidth = dropDown.Width;
+				dropDown.Focus();
+				await TestInput.SendKeyDownAsync(form, Keys.F4);
+				await TestInput.SendKeyUpAsync(form, Keys.F4);
+				if (!await WaitUntil(() => opened, 1000))
+					Assert.Ignore("F4 doesn't open a DropDown on this platform");
+				try
+				{
+					// give the layout a chance to update after the popup appears
+					await Task.Delay(200);
+					Assert.That(dropDown.Width, Is.EqualTo(closedWidth), "DropDown should not change width when it is open");
+				}
+				finally
+				{
+					await TestInput.SendKeyDownAsync(form, Keys.Escape);
+					await TestInput.SendKeyUpAsync(form, Keys.Escape);
+				}
+			});
+		}
+
+		[Test]
+		public void DropDownShouldSizeToWidestItem()
+		{
+			Shown(form =>
+			{
+				var dropDown = new DropDown { Items = { "A", "A much longer item" }, SelectedIndex = 0 };
+				form.Content = new StackLayout { Orientation = Orientation.Horizontal, Items = { dropDown, "After" } };
+				return dropDown;
+			}, dropDown =>
+			{
+				var shortWidth = dropDown.Width;
+				dropDown.SelectedIndex = 1;
+				var longWidth = dropDown.GetPreferredSize().Width;
+				Assert.That(shortWidth, Is.EqualTo(longWidth).Within(1), "DropDown should be as wide as its widest item, whichever is selected");
+			});
+		}
+
+		[Test]
 		public void SelectedIndexShouldOnlyFireIfIndexChanges()
 		{
 			var list = new List<string> { "aaa", "bbb", "ccc" };
