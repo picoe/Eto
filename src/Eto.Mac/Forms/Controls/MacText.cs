@@ -270,11 +270,11 @@ namespace Eto.Mac.Forms.Controls
 					return true;
 				if (ShouldHaveFocus != null)
 					return ShouldHaveFocus.Value;
-				var fieldEditor = Control.Window?.FirstResponder as MacFieldEditor;
-				if (fieldEditor != null)
+				// not always ours: a secure text field uses AppKit's own field editor
+				if (Control.Window?.FirstResponder is NSText fieldEditor && fieldEditor.FieldEditor)
 				{
 					return ReferenceEquals(fieldEditor.WeakDelegate, Control)
-						|| ReferenceEquals(fieldEditor.Handler, this);
+						|| ReferenceEquals((fieldEditor as MacFieldEditor)?.Handler, this);
 				}
 				return false;
 			}

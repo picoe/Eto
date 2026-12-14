@@ -64,16 +64,6 @@ namespace Eto.Mac.Forms.Controls
 			}
 		}
 
-		public override bool HasFocus
-		{
-			get
-			{
-				if (Widget.ParentWindow == null)
-					return false;
-				return ((IMacWindow)Widget.ParentWindow.Handler).FieldEditorClient == Control;
-			}
-		}
-
 		protected override SizeF GetNaturalSize(SizeF availableSize)
 		{
 			var size = base.GetNaturalSize(availableSize);
