@@ -142,7 +142,14 @@ namespace Eto.Test.UnitTests.Forms.Controls
 
 				// grow the content taller than the viewport so the vertical scrollbar appears
 				content.Height = 1000;
-				Assert.That(await WaitUntil(() => scrollable.ClientSize.Width < fullWidth), Is.True, "#2 Viewport should narrow when the vertical scrollbar appears");
+				var narrowed = await WaitUntil(() => scrollable.ClientSize.Width < fullWidth, 1000);
+				if (!narrowed && Platform.Instance.IsGtk)
+				{
+					// GTK's overlay scrollbars (the default) are drawn over the content, so the viewport keeps its width
+					Assert.That(content.Width, Is.EqualTo(scrollable.ClientSize.Width), "#2 Content should still fill the viewport");
+					return;
+				}
+				Assert.That(narrowed, Is.True, "#2 Viewport should narrow when the vertical scrollbar appears");
 
 				await WaitUntil(() => content.Width == scrollable.ClientSize.Width, 1000);
 				Assert.That(content.Width, Is.EqualTo(scrollable.ClientSize.Width), "#3 Content should narrow to fit beside the scrollbar");

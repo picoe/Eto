@@ -8,6 +8,7 @@ namespace Eto.GtkSharp.Forms
 		Gtk.Window _toplevel;
 		bool _isOpen;
 		bool _shownPending;
+		bool _closeWhenInactive;
 
 		protected override Gtk.Popover CreateControl() => new Gtk.Popover((Gtk.Widget)null);
 
@@ -17,6 +18,7 @@ namespace Eto.GtkSharp.Forms
 			Behavior = PopoverBehavior.Transient;
 			Control.SizeAllocated += Connector.HandleSizeAllocated;
 			Control.Closed += Connector.HandleClosed;
+			Control.Hidden += Connector.HandleHidden;
 		}
 
 		public Control Content
@@ -67,6 +69,7 @@ namespace Eto.GtkSharp.Forms
 				_ => Gtk.PositionType.Bottom
 			};
 			SetToplevel(widget.Toplevel as Gtk.Window);
+			_closeWhenInactive = _toplevel?.IsActive == true;
 			if (!_isOpen)
 			{
 				// GTK only raises closed once per mapping, so finish closing before reopening
@@ -115,15 +118,25 @@ namespace Eto.GtkSharp.Forms
 				return;
 			if (_toplevel != null)
 			{
-				_toplevel.FocusOutEvent -= Connector.HandleToplevelFocusOut;
+				_toplevel.RemoveNotification("is-active", Connector.HandleToplevelActiveChanged);
 				_toplevel.Hidden -= Connector.HandleToplevelHidden;
 			}
 			_toplevel = toplevel;
 			if (_toplevel != null)
 			{
-				_toplevel.FocusOutEvent += Connector.HandleToplevelFocusOut;
+				_toplevel.AddNotification("is-active", Connector.HandleToplevelActiveChanged);
 				_toplevel.Hidden += Connector.HandleToplevelHidden;
 			}
+		}
+
+		// Closes without the animation. A modal popover only releases its grab once unmapped, which won't happen
+		// if its window goes away while it animates closed, and the stale grab would then swallow all input.
+		void CloseImmediately()
+		{
+			Control.Hide();
+			if (Control.HasGrab)
+				Gtk.Grab.Remove(Control);
+			SetClosed();
 		}
 
 		void SetClosed()
@@ -132,7 +145,9 @@ namespace Eto.GtkSharp.Forms
 				return;
 			_isOpen = false;
 			_shownPending = false;
-			SetToplevel(null);
+			// keep watching the window until the popover finishes animating closed
+			if (!Control.Visible)
+				SetToplevel(null);
 			// unload the content so it can be attached again the next time it's shown
 			_content?.DetachNative();
 			Callback.OnClosed(Widget, EventArgs.Empty);
@@ -162,21 +177,26 @@ namespace Eto.GtkSharp.Forms
 
 			public void HandleClosed(object sender, EventArgs e) => Handler?.SetClosed();
 
+			public void HandleHidden(object sender, EventArgs e)
+			{
+				var h = Handler;
+				if (h != null && !h._isOpen)
+					h.SetToplevel(null);
+			}
+
 			public void HandleToplevelHidden(object sender, EventArgs e)
 			{
 				// GTK doesn't raise closed when the window goes away
-				var h = Handler;
-				if (h == null)
-					return;
-				h.Control.Popdown();
-				h.SetClosed();
+				Handler?.CloseImmediately();
 			}
 
-			public void HandleToplevelFocusOut(object o, Gtk.FocusOutEventArgs args)
+			public void HandleToplevelActiveChanged(object o, GLib.NotifyArgs args)
 			{
-				// modal popovers only close for clicks inside the application, so close for other applications too
+				// modal popovers only close for clicks inside the application, so close when switching to another one.
+				// Only when the window was active when shown: without a window manager it isn't, and the popover's grab
+				// then briefly activates and deactivates it, which would close the popover as soon as it opens.
 				var h = Handler;
-				if (h?.Behavior == PopoverBehavior.Transient && h.Control.Visible)
+				if (h?.Behavior == PopoverBehavior.Transient && h._closeWhenInactive && h.Control.Visible && h._toplevel?.IsActive == false)
 					h.Control.Popdown();
 			}
 		}
@@ -184,7 +204,11 @@ namespace Eto.GtkSharp.Forms
 		protected override void Dispose(bool disposing)
 		{
 			if (disposing)
+			{
+				if (_isOpen || Control.Visible || Control.HasGrab)
+					CloseImmediately();
 				SetToplevel(null);
+			}
 			base.Dispose(disposing);
 		}
 	}

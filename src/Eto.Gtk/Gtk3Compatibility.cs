@@ -236,6 +236,18 @@ namespace Eto.GtkSharp
 
 		static string ToCss(this Gdk.RGBA color) => color.ToString();
 
+		/// <summary>
+		/// Removes the padding of the entry inside a spin button without a frame, so its text is inset the same as
+		/// a GtkEntry without a frame.  Otherwise the padding of the flat style is added to the entry's own padding,
+		/// which puts the text further in than when it has a frame.
+		/// </summary>
+		public static void SetFlatSpinButtonPadding(this Gtk.SpinButton spinButton, bool flat)
+		{
+			const string selector = "spinbutton.flat entry";
+			SetStyle(spinButton, GtkStateFlags.Normal, "padding-left", flat ? "0" : null, selector);
+			SetStyle(spinButton, GtkStateFlags.Normal, "padding-right", flat ? "0" : null, selector);
+		}
+
 		static readonly string[] fontProperties = { "font-family", "font-size", "font-style", "font-variant", "font-weight", "font-stretch" };
 
 		static IEnumerable<(string property, string value)> ToCss(this Pango.FontDescription font)
