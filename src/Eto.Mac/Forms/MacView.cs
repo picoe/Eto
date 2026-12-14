@@ -1253,7 +1253,16 @@ namespace Eto.Mac.Forms
 		{
 			get
 			{
-				return ShouldHaveFocus ?? (FocusControl.Window?.FirstResponder == Control && FocusControl.Window?.IsKeyWindow == true);
+				if (ShouldHaveFocus != null)
+					return ShouldHaveFocus.Value;
+				var window = FocusControl.Window;
+				if (window?.IsKeyWindow != true)
+					return false;
+				var responder = window.FirstResponder;
+				// a text field edits through the window's field editor, which takes first responder in its place
+				if (responder is NSText text && text.FieldEditor)
+					responder = text.WeakDelegate as NSResponder;
+				return ReferenceEquals(responder, Control) || ReferenceEquals(responder, FocusControl);
 			}
 		}
 
