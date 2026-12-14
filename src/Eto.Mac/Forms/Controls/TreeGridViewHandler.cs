@@ -896,24 +896,24 @@ namespace Eto.Mac.Forms.Controls
 
 		int? ExpandToItem(ITreeGridItem item)
 		{
-			var parents = GetParents(item).Reverse();
-			IDataStore<ITreeGridItem> lastParent = null;
+			// top level items have no parent when the store isn't an item itself, e.g. a TreeGridItemCollection
+			var parents = GetParents(item).TakeWhile(p => !ReferenceEquals(p, store)).Reverse();
+			IDataStore<ITreeGridItem> lastParent = store;
 			var row = 0;
 			foreach (var parent in parents)
 			{
-				if (lastParent != null)
-				{
-					var foundRow = FindRow(lastParent, parent);
-					if (foundRow == -1)
-						return null;
-					row += foundRow;
-					var foundItem = Control.ItemAtRow(row) as EtoTreeItem;
-					if (foundItem == null)
-						return null;
-					Control.ExpandItem(foundItem);
-					foundItem.Item.Expanded = true;
-					row++;
-				}
+				if (lastParent == null)
+					return null;
+				var foundRow = FindRow(lastParent, parent);
+				if (foundRow == -1)
+					return null;
+				row += foundRow;
+				var foundItem = Control.ItemAtRow(row) as EtoTreeItem;
+				if (foundItem == null)
+					return null;
+				Control.ExpandItem(foundItem);
+				foundItem.Item.Expanded = true;
+				row++;
 				lastParent = parent as IDataStore<ITreeGridItem>;
 			}
 			if (lastParent != null)
