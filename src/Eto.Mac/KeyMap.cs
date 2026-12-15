@@ -39,10 +39,11 @@
 
 		public static Keys Convert(string keyEquivalent, NSEventModifierMask modifier)
 		{
-			var key = Keys.None;
+			// NSMenuItem's mask defaults to Command even with no key, which isn't a shortcut
+			if (string.IsNullOrEmpty(keyEquivalent))
+				return Keys.None;
 			// key equivalents are lower case, but e.g. shift+A comes through as "A", so match case insensitively
-			if (!string.IsNullOrEmpty(keyEquivalent))
-				KeyEquivalentMap.TryGetValue(keyEquivalent, out key);
+			KeyEquivalentMap.TryGetValue(keyEquivalent, out var key);
 			return key | modifier.ToEto();
 		}
 
