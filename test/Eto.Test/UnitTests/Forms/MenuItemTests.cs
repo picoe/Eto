@@ -106,6 +106,22 @@ namespace Eto.Test.UnitTests.Forms
 			Assert.That(command.Enabled, Is.EqualTo(item.Enabled), "#3.2");
 		}
 
+		[TestCase(Keys.E)]
+		[TestCase(Keys.E | Keys.Control)]
+		[TestCase(Keys.F5 | Keys.Control | Keys.Shift)]
+		[InvokeOnUI]
+		public void ShortcutShouldReturnAssignedValue(Keys key)
+		{
+			var item = new ButtonMenuItem { Text = "Item" };
+			Assert.That(item.Shortcut, Is.EqualTo(Keys.None), "#1");
+
+			item.Shortcut = key;
+			Assert.That(item.Shortcut, Is.EqualTo(key), "#2");
+
+			item.Shortcut = Keys.None;
+			Assert.That(item.Shortcut, Is.EqualTo(Keys.None), "#3");
+		}
+
 		[TestCase(true, Keys.E, false, true)] // Fails in Gtk, Wpf (shortcut takes precedence over intrinsic behaviour)
 		[TestCase(false, Keys.E, false, true)]
 		[TestCase(true, Keys.E | Keys.Control, false, false)] // Fails in Gtk, Mac (menu shortcuts always takes precedence)
