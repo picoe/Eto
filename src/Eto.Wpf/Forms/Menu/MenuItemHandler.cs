@@ -104,8 +104,8 @@ namespace Eto.Wpf.Forms.Menu
 		{
 			get
 			{
-				var keyBinding = Control.InputBindings.OfType<EtoKeyGesture>().FirstOrDefault();
-				return keyBinding == null ? Keys.None : keyBinding.Key.ToEtoWithModifier(keyBinding.Modifiers);
+				var gesture = Control.InputBindings.OfType<swi.InputBinding>().Select(b => b.Gesture).OfType<EtoKeyGesture>().FirstOrDefault();
+				return gesture == null ? Keys.None : gesture.Key.ToEtoWithModifier(gesture.Modifiers);
 			}
 			set
 			{
