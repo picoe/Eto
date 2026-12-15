@@ -52,6 +52,8 @@ public abstract class VariableMaskedTextProvider : IMaskedTextProvider
 	{
 		if (sb.Length == 0)
 			return false;
+		// the control's caret can be past the end if its text got out of sync with the mask
+		position = Math.Max(0, Math.Min(position, sb.Length));
 		if (forward)
 		{
 			length = Math.Min(length, sb.Length - position);

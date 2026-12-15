@@ -124,5 +124,19 @@ namespace Eto.Test.UnitTests.Forms.MaskedTextProvider
 
 			Assert.That(provider.Text, Is.EqualTo("1.0000"));
 		}
+
+		[TestCase(false, "1")]
+		[TestCase(true, "12")]
+		public void DeletePastEndShouldNotThrow(bool forward, string expected)
+		{
+			var provider = new NumericMaskedTextProvider<double> { Text = "12" };
+
+			var position = 3;
+			var deleted = provider.Delete(ref position, 1, forward);
+
+			Assert.That(deleted, Is.True);
+			Assert.That(provider.Text, Is.EqualTo(expected));
+			Assert.That(position, Is.EqualTo(expected.Length));
+		}
 	}
 }

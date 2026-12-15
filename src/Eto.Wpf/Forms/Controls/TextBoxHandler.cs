@@ -344,7 +344,8 @@ namespace Eto.Wpf.Forms.Controls
 			get => CurrentText ?? TextBox.Text;
 			set
 			{
-				var oldText = Text;
+				// compare with what's shown, as Text returns the pre-composition text while an IME is composing
+				var oldText = TextBox.Text;
 				CurrentText = null;
 				var newText = value ?? string.Empty;
 				if (newText == oldText)
