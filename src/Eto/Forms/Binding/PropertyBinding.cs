@@ -16,7 +16,14 @@ public class PropertyBinding<T> : IndirectBinding<T>
 	Type declaringType;
 	PropertyDescriptor descriptor;
 	PropertyInfo propInfo;
+	PropertyInfo accessor;
 	string property;
+
+#if NETSTANDARD2_0
+	const BindingFlags InvokeFlags = BindingFlags.Default;
+#else
+	const BindingFlags InvokeFlags = BindingFlags.DoNotWrapExceptions;
+#endif
 
 	/// <summary>
 	/// Gets or sets the property in which to get/set values from for this binding
@@ -61,7 +68,30 @@ public class PropertyBinding<T> : IndirectBinding<T>
 	{
 		descriptor = null;
 		propInfo = null;
+		accessor = null;
 		declaringType = null;
+	}
+
+	// The stock descriptor rethrows setter exceptions with their stack trace reset, so call its property directly.
+	static PropertyInfo GetReflectedProperty(PropertyDescriptor descriptor, object dataItem)
+	{
+		if (dataItem is sc.ICustomTypeDescriptor || descriptor.GetType().FullName != "System.ComponentModel.ReflectPropertyDescriptor")
+			return null;
+
+		for (var type = descriptor.ComponentType; type != null; type = type.GetTypeInfo().BaseType)
+		{
+			var prop = type.GetProperty(descriptor.Name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+			if (prop != null)
+				return prop.PropertyType == descriptor.PropertyType && prop.GetIndexParameters().Length == 0 ? prop : null;
+		}
+		return null;
+	}
+
+	static Exception Unwrap(Exception ex)
+	{
+		while (ex is TargetInvocationException && ex.InnerException != null)
+			ex = ex.InnerException;
+		return ex;
 	}
 
 	bool EnsureProperty(object dataItem)
@@ -87,6 +117,7 @@ public class PropertyBinding<T> : IndirectBinding<T>
 		{
 			declaringType = descriptor.ComponentType;
 			propInfo = null;
+			accessor = GetReflectedProperty(descriptor, dataItem);
 			return true;
 		}
 			
@@ -96,7 +127,7 @@ public class PropertyBinding<T> : IndirectBinding<T>
 		{
 			if (string.Equals(prop.Name, Property, comparison))
 			{
-				propInfo = prop;
+				propInfo = accessor = prop;
 				declaringType = propInfo.DeclaringType;
 				return true;
 			}
@@ -131,16 +162,16 @@ public class PropertyBinding<T> : IndirectBinding<T>
 			object val;
 			try
 			{
-				if (descriptor != null)
+				if (accessor != null)
+					val = accessor.GetValue(dataItem, InvokeFlags, null, null, null);
+				else if (descriptor != null)
 					val = descriptor.GetValue(dataItem);
-				else if (propInfo != null)
-					val = propInfo.GetValue(dataItem);
 				else
 					return default(T);
 			}
 			catch (Exception ex)
 			{
-				throw new PropertyBindingException($"Could not get property '{Property}' on '{dataItem?.GetType()}'", ex);
+				throw new PropertyBindingException($"Could not get property '{Property}' on '{dataItem?.GetType()}'", Unwrap(ex));
 			}
 			if (val != null && !propertyType.IsInstanceOfType(val))
 			{
@@ -186,14 +217,14 @@ public class PropertyBinding<T> : IndirectBinding<T>
 			}
 			try
 			{
-				if (descriptor != null)
+				if (accessor != null)
+					accessor.SetValue(dataItem, val, InvokeFlags, null, null, null);
+				else if (descriptor != null)
 					descriptor.SetValue(dataItem, val);
-				else if (propInfo != null)
-					propInfo.SetValue(dataItem, val);
 			}
 			catch (Exception ex)
 			{
-				throw new PropertyBindingException($"Could not set property '{Property}' on '{dataItem?.GetType()}'", ex);
+				throw new PropertyBindingException($"Could not set property '{Property}' on '{dataItem?.GetType()}'", Unwrap(ex));
 			}
 		}
 	}
