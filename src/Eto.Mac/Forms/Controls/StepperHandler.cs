@@ -17,6 +17,27 @@
 
 		protected override NSStepper CreateControl() => new EtoStepper();
 
+		static StepperHandler trackingHandler;
+
+		public override MouseEventArgs TriggerMouseDown(NSObject obj, IntPtr sel, NSEvent theEvent)
+		{
+			// AppKit can deliver a delayed mouse down from within a stepper's tracking loop, and it throws if
+			// another stepper starts auto-repeating then, so ignore it while the native tracking is running.
+			if (trackingHandler?.SuppressMouseEvents > 0)
+				return null;
+
+			var oldTrackingHandler = trackingHandler;
+			trackingHandler = this;
+			try
+			{
+				return base.TriggerMouseDown(obj, sel, theEvent);
+			}
+			finally
+			{
+				trackingHandler = oldTrackingHandler;
+			}
+		}
+
 		static object ValidDirection_Key = new object();
 
 		public StepperValidDirections ValidDirection
