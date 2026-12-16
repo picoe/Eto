@@ -245,5 +245,52 @@ namespace Eto.Test.UnitTests.Forms.Bindings
 			propertyInfoBinding.SetValue(item, "Some Other Value");
 			Assert.That(propertyInfoBinding.GetValue(item), Is.EqualTo("Some Other Value"));
 		}
+
+		class ThrowingClass
+		{
+			public int PublicProperty
+			{
+				get => throw new InvalidOperationException("get");
+				set => throw new InvalidOperationException("set");
+			}
+
+			int PrivateProperty
+			{
+				get => throw new InvalidOperationException("get");
+				set => throw new InvalidOperationException("set");
+			}
+
+			[sc.ReadOnly(true)]
+			public int ReadOnlyAttributeProperty { get; set; } = 1;
+		}
+
+		[TestCase("PublicProperty", "get_PublicProperty")]
+		[TestCase("PrivateProperty", "get_PrivateProperty")]
+		public void GetValueShouldKeepOriginalException(string property, string accessor)
+		{
+			var binding = Eto.Forms.Binding.Property<int>(property);
+			var ex = Assert.Throws<PropertyBindingException>(() => binding.GetValue(new ThrowingClass()));
+			Assert.That(ex.InnerException, Is.TypeOf<InvalidOperationException>());
+			Assert.That(ex.InnerException.StackTrace, Does.Contain(accessor));
+		}
+
+		[TestCase("PublicProperty", "set_PublicProperty")]
+		[TestCase("PrivateProperty", "set_PrivateProperty")]
+		public void SetValueShouldKeepOriginalException(string property, string accessor)
+		{
+			var binding = Eto.Forms.Binding.Property<int>(property);
+			var ex = Assert.Throws<PropertyBindingException>(() => binding.SetValue(new ThrowingClass(), 1));
+			Assert.That(ex.InnerException, Is.TypeOf<InvalidOperationException>());
+			Assert.That(ex.InnerException.StackTrace, Does.Contain(accessor));
+		}
+
+		[Test]
+		public void ReadOnlyAttributeShouldPreventSet()
+		{
+			var item = new ThrowingClass();
+			var binding = Eto.Forms.Binding.Property<int>("ReadOnlyAttributeProperty");
+			binding.SetValue(item, 2);
+			Assert.That(binding.GetValue(item), Is.EqualTo(1));
+		}
 	}
 }
