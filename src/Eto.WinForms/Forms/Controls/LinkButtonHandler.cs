@@ -107,7 +107,8 @@
 			switch (id)
 			{
 				case LinkButton.ClickEvent:
-					Control.Click += (sender, e) => Callback.OnClick(Widget, EventArgs.Empty);
+					// LinkClicked, unlike Click, is also raised for Enter and the accessibility default action
+					Control.LinkClicked += (sender, e) => Callback.OnClick(Widget, EventArgs.Empty);
 					break;
 				default:
 					base.AttachEvent(id);
