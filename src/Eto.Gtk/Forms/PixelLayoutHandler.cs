@@ -36,6 +36,7 @@ namespace Eto.GtkSharp.Forms
 				((Gtk.Container)widget.Parent).Remove(widget);
 			widget.ShowAll();
 			widget = new EtoVBox { Child = widget };
+			widget.Show();
 #else
 			var widget = ctl.ContainerControl;
 			if (widget.Parent != null)
