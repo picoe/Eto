@@ -154,7 +154,7 @@ public struct Size : IEquatable<Size>
 		double ratioY = (double) constraint.Height / (double)Height;
 		// use whichever multiplier is smaller
 		double ratio = ratioX < ratioY ? ratioX : ratioY;
-		return new Size((int)(Width * ratio), (int)(Height * ratio));
+		return new Size((int)Math.Round(Width * ratio), (int)Math.Round(Height * ratio));
 	}
 
 	/// <summary>
