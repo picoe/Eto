@@ -66,7 +66,7 @@ namespace Eto.GtkSharp.Forms
 
 			try
 			{
-				if (!notify_init(Assembly.GetExecutingAssembly().FullName))
+				if (!notify_init(GetAppName()))
 					return;
 
 				allowactions = false;
@@ -97,6 +97,23 @@ namespace Eto.GtkSharp.Forms
 				Console.WriteLine("Error, libnotify.so.4 was not found, notifications won't be displayed.");
 				init = false;
 			}
+		}
+
+		/// <summary>
+		/// The name notification servers show as the sender of the notifications.
+		/// </summary>
+		static string GetAppName()
+		{
+			var name = Application.Instance?.Name;
+			if (!string.IsNullOrEmpty(name))
+				return name;
+
+			var entryAssembly = Assembly.GetEntryAssembly();
+			name = entryAssembly?.GetCustomAttribute<AssemblyProductAttribute>()?.Product;
+			if (!string.IsNullOrEmpty(name))
+				return name;
+
+			return entryAssembly?.GetName().Name ?? "Eto";
 		}
 
 		public static void DeInit()
