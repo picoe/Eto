@@ -55,6 +55,9 @@ namespace Eto.GtkSharp.Forms
 		[DllImport(libnotify, CallingConvention = CallingConvention.Cdecl)]
 		protected extern static void notify_notification_clear_actions(IntPtr notification);
 
+		[DllImport(libnotify, CallingConvention = CallingConvention.Cdecl)]
+		protected extern static void notify_notification_set_image_from_pixbuf(IntPtr notification, IntPtr pixbuf);
+
 		private static bool init;
 		private static bool allowactions;
 		private static MethodInfo activatedmethod;
@@ -108,9 +111,6 @@ namespace Eto.GtkSharp.Forms
 			}
 		}
 
-		Image _contentImage;
-		string iconPath;
-
 		public string Title { get; set; }
 
 		public bool RequiresTrayIndicator
@@ -122,31 +122,7 @@ namespace Eto.GtkSharp.Forms
 
 		public string UserData { get; set; }
 
-		public Image ContentImage
-		{
-			get { return _contentImage; }
-			set
-			{
-				_contentImage = value;
-				var pb = _contentImage.ToGdk();
-				if (pb != null)
-				{
-					if (iconPath == null)
-					{
-						iconPath = Path.GetTempFileName();
-						ApplicationHandler.TempFiles.Add(iconPath);
-					}
-					pb.Save(iconPath, "png");
-				}
-				else if (iconPath != null)
-				{
-					if (File.Exists(iconPath))
-						File.Delete(iconPath);
-					ApplicationHandler.TempFiles.Remove(iconPath);
-					iconPath = null;
-				}
-			}
-		}
+		public Image ContentImage { get; set; }
 
 		public void Show(TrayIndicator indicator = null)
 		{
@@ -156,8 +132,16 @@ namespace Eto.GtkSharp.Forms
 			if (!init)
 				return;
 
-			// Empty string will show the default icon, while an incorrect one will show no icon			
-			var notification = new NotificationWrapper(notify_notification_new(Title, Message, iconPath ?? "???"));
+			var pixbuf = ContentImage.ToGdk();
+
+			// Empty string will show the default icon, while an incorrect one will show no icon
+			var notification = new NotificationWrapper(notify_notification_new(Title, Message, pixbuf != null ? null : "???"));
+			if (pixbuf != null)
+			{
+				// Sends the pixels themselves, so there is no file to clean up afterwards
+				notify_notification_set_image_from_pixbuf(notification.Handle, pixbuf.Handle);
+			}
+
 			var data = Marshal.StringToHGlobalUni(ID + (char)1 + UserData);
 #if !GTK2
 			notification.Closed += (sender, e) =>
