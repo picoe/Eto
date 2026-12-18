@@ -65,5 +65,35 @@ namespace Eto.Test.UnitTests.Drawing
 		{
 			Assert.Throws<ArgumentException>(() => ConvertFromString<SizeF>(text));
 		}
+
+
+		[TestCaseSource(nameof(FitToDataSet))]
+		public void TestFitTo(FitToData data)
+		{
+			Size newSize = data.Start.FitTo(data.FitTo);
+			Assert.That(newSize.Width, Is.EqualTo(data.Result.Width));
+			Assert.That(newSize.Height, Is.EqualTo(data.Result.Height));
+		}
+
+		public static IEnumerable<FitToData> FitToDataSet()
+		{
+			yield return new(new(1, 1), new(1, 1), new(1, 1));
+			yield return new(new(0, 0), new(0, 0), new(0, 0));
+			yield return new(new(99999, 999), new(99999, 999), new(99999, 999));
+			yield return new(new(1062, 1062), new(1000, 1000), new(1000, 1000));
+			yield return new(new(1108, 1108), new(1000, 1000), new(1000, 1000));
+			yield return new(new(1108, 831), new(1000, 1000), new(1000, 750));
+			yield return new(new(831, 1108), new(1000, 1000), new(750, 1000));
+			yield return new(new(3000, 2000), new(1000, 1000), new(1000, 667));
+			yield return new(new(2000, 3000), new(1000, 1000), new(667, 1000));
+			yield return new(new(1001, 1), new(1000, 1000), new(1000, 1));
+			yield return new(new(1, 1001), new(1000, 1000), new(1, 1000));
+			// AI Suggestion - I think it is a very unlikely and frankly strange scenario
+			// yield return new (new (10000, 3), new (1000, 1000), new (1000, 1));
+		}
+
+		public record struct FitToData(Size Start, Size FitTo, Size Result);
+
 	}
+
 }
