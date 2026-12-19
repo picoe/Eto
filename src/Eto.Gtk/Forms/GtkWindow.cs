@@ -986,6 +986,10 @@ namespace Eto.GtkSharp.Forms
 				return false;
 			}
 
+			// move_to_rect maps the window as an xdg_popup, which breaks context menus in decorated windows
+			if (WindowStyle != WindowStyle.None)
+				return false;
+
 			// GDK links the native transient parent only after realization.
 			if (!Control.TransientFor.IsRealized)
 				return false;
