@@ -91,5 +91,26 @@ namespace Eto.Test.UnitTests.Forms.Layout
 			});
 		}
 		
+		[Test]
+		public void ChildAddedAfterShownShouldBeDisplayed()
+		{
+			ShownAsync(form =>
+			{
+				var layout = new PixelLayout { Size = new Size(200, 200) };
+				form.Content = layout;
+				return layout;
+			},
+			async layout =>
+			{
+				var painted = false;
+				var drawable = new Drawable { Size = new Size(50, 50) };
+				drawable.Paint += (sender, e) => painted = true;
+				layout.Add(drawable, 10, 10);
+
+				await WaitUntil(() => painted, 2000);
+				Assert.That(painted, Is.True, "Child added after the layout was shown was never painted");
+			});
+		}
+
 	}
 }
