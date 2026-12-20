@@ -1,6 +1,6 @@
 ﻿namespace Eto.WinForms.Forms.Controls
 {
-	public class StepperHandler : WindowsControl<StepperHandler.EtoUpDown, Stepper, Stepper.ICallback>, Stepper.IHandler
+	public class StepperHandler : WindowsControl<StepperHandler.EtoUpDown, Stepper, Control.ICallback>
 	{
 		public class EtoUpDown : swf.UpDownBase
 		{
@@ -36,26 +36,16 @@
 			upDownEdit.Visible = false;
 		}
 
-		public StepperValidDirections ValidDirection
+		public override Action<Stepper> GetEvent(object evt)
 		{
-			get { return StepperValidDirections.Both; }
-			set
-			{
-			}
-		}
-
-		public override void AttachEvent(string id)
-		{
-			switch (id)
-			{
-				case Stepper.StepEvent:
-					Control.DownButtonClicked += (sender, e) => Callback.OnStep(Widget, new StepperEventArgs(StepperDirection.Down));
-					Control.UpButtonClicked += (sender, e) => Callback.OnStep(Widget, new StepperEventArgs(StepperDirection.Up));
-					break;
-				default:
-					base.AttachEvent(id);
-					break;
-			}
+			if (evt == Stepper.StepEvent)
+				return c =>
+				{
+					var h = (StepperHandler)c.Handler;
+					h.Control.DownButtonClicked += (sender, e) => Stepper.StepEvent.Raise(c, new StepperEventArgs(StepperDirection.Down));
+					h.Control.UpButtonClicked += (sender, e) => Stepper.StepEvent.Raise(c, new StepperEventArgs(StepperDirection.Up));
+				};
+			return base.GetEvent(evt);
 		}
 
 

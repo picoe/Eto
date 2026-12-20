@@ -8,10 +8,10 @@
 /// 
 /// To use this implementation for all platforms, add this before you start your app:
 /// <code>
-/// Platform.Detect.Add&gt;Stepper.IHandler&lt;(() => new Eto.Forms.ThemedControls.ThemedStepperHandler());
+/// Platform.Detect.AddHandler&lt;Stepper&gt;(() => new Eto.Forms.ThemedControls.ThemedStepperHandler());
 /// </code>
 /// </remarks>
-public class ThemedStepperHandler : ThemedControlHandler<Panel, Stepper, Stepper.ICallback>, Stepper.IHandler
+public class ThemedStepperHandler : ThemedControlHandler<Panel, Stepper, Control.ICallback>
 {
 	StepperValidDirections validDirection = StepperValidDirections.Both;
 	Font font = SystemFonts.Default(4);
@@ -134,20 +134,35 @@ public class ThemedStepperHandler : ThemedControlHandler<Panel, Stepper, Stepper
 	}
 
 	/// <summary>
-	/// Attaches control events
+	/// Gets the delegate that sets the specified property on the native control
 	/// </summary>
-	/// <param name="id">ID of the event to attach</param>
-	public override void AttachEvent(string id)
+	public override Action<Stepper, object> SetProperty(object property)
 	{
-		switch (id)
-		{
-			case Stepper.StepEvent:
-				upButton.Click += (sender, e) => Callback.OnStep(Widget, new StepperEventArgs(StepperDirection.Up));
-				downButton.Click += (sender, e) => Callback.OnStep(Widget, new StepperEventArgs(StepperDirection.Down));
-				break;
-			default:
-				base.AttachEvent(id);
-				break;
-		}
+		if (property == Stepper.ValidDirectionProperty)
+			return SetValidDirection;
+		return base.SetProperty(property);
+	}
+
+	static void SetValidDirection(Stepper c, object value)
+	{
+		if (c.Handler is ThemedStepperHandler h)
+			h.ValidDirection = (StepperValidDirections)value;
+	}
+
+	/// <summary>
+	/// Gets the delegate that attaches the specified event to the native control
+	/// </summary>
+	public override Action<Stepper> GetEvent(object evt)
+	{
+		if (evt == Stepper.StepEvent)
+			return AttachStepEvent;
+		return base.GetEvent(evt);
+	}
+
+	static void AttachStepEvent(Stepper c)
+	{
+		var h = c.Handler as ThemedStepperHandler;
+		h.upButton.Click += (sender, e) => Stepper.StepEvent.Raise(c, new StepperEventArgs(StepperDirection.Up));
+		h.downButton.Click += (sender, e) => Stepper.StepEvent.Raise(c, new StepperEventArgs(StepperDirection.Down));
 	}
 }

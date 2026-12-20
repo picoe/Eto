@@ -1,6 +1,6 @@
 ﻿namespace Eto.Mac.Forms.Controls
 {
-	public class StepperHandler : MacControl<NSStepper, Stepper, Stepper.ICallback>, Stepper.IHandler
+	public class StepperHandler : MacControl<NSStepper, Stepper, Control.ICallback>
 	{
 		public class EtoStepper : NSStepper, IMacControl
 		{
@@ -38,17 +38,9 @@
 			}
 		}
 
-		static object ValidDirection_Key = new object();
-
-		public StepperValidDirections ValidDirection
-		{
-			get { return Widget.Properties.Get(ValidDirection_Key, StepperValidDirections.Both); }
-			set { Widget.Properties.Set(ValidDirection_Key, value, UpdateState, StepperValidDirections.Both); }
-		}
-
 		void UpdateState()
 		{
-			switch (ValidDirection)
+			switch (Widget.ValidDirection)
 			{
 				case StepperValidDirections.Both:
 					Control.ValueWraps = true;
@@ -76,12 +68,12 @@
 		protected override bool ControlEnabled
 		{
 			get => base.ControlEnabled;
-			set => base.ControlEnabled = value && ValidDirection != StepperValidDirections.None;
+			set => base.ControlEnabled = value && Widget.ValidDirection != StepperValidDirections.None;
 		}
 
 		StepperDirection? GetDirection()
 		{
-			switch (ValidDirection)
+			switch (Widget.ValidDirection)
 			{
 				case StepperValidDirections.Both:
 					var dir = Control.IntValue == 1 ? StepperDirection.Up : StepperDirection.Down;
@@ -105,17 +97,31 @@
 			return null;
 		}
 
-		public override void AttachEvent(string id)
+		public override Action<Stepper, object> SetProperty(object property)
 		{
-			switch (id)
-			{
-				case Stepper.StepEvent:
-					Control.Activated += Control_Activated;
-					break;
-				default:
-					base.AttachEvent(id);
-					break;
-			}
+			if (property == Stepper.ValidDirectionProperty)
+				return SetValidDirection;
+
+			return base.SetProperty(property);
+		}
+
+		static void SetValidDirection(Stepper c, object value)
+		{
+			(c.Handler as StepperHandler)?.UpdateState();
+		}
+
+		public override Action<Stepper> GetEvent(object evt)
+		{
+			if (evt == Stepper.StepEvent)
+				return AttachStepEvent;
+
+			return base.GetEvent(evt);
+		}
+
+		static void AttachStepEvent(Stepper c)
+		{
+			var h = c.Handler as StepperHandler;
+			h.Control.Activated += Control_Activated;
 		}
 
 		static void Control_Activated(object sender, EventArgs e)
@@ -125,7 +131,7 @@
 				return;
 			var dir = h.GetDirection();
 			if (dir != null)
-				h.Callback.OnStep(h.Widget, new StepperEventArgs(dir.Value));
+				Stepper.StepEvent.Raise(h.Widget, new StepperEventArgs(dir.Value));
 		}
 	}
 }

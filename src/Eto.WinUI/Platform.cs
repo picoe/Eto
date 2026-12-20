@@ -101,7 +101,7 @@ namespace Eto.WinUI
 #pragma warning restore CS0618 // Type or member is obsolete
 			//p.Add<WebView.IHandler>(()  => new WebViewHandler ());
 			//p.Add<RichTextArea.IHandler>(() => new RichTextAreaHandler());
-			p.Add<Stepper.IHandler>(() => new StepperHandler());
+			p.AddHandler<Stepper>(() => new StepperHandler());
 			//p.Add<TextStepper.IHandler>(() => new TextStepperHandler());
 			p.Add<FilePicker.IHandler>(() => new ThemedFilePickerHandler());
 			p.Add<DocumentControl.IHandler>(() => new ThemedDocumentControlHandler());

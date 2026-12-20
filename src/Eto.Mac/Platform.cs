@@ -187,7 +187,7 @@ namespace Eto.Mac
 #pragma warning restore CS0618 // Type or member is obsolete
 			p.Add<WebView.IHandler>(() => new WKWebViewHandler());
 			p.Add<RichTextArea.IHandler>(() => new RichTextAreaHandler());
-			p.Add<Stepper.IHandler>(() => new StepperHandler());
+			p.AddHandler<Stepper>(() => new StepperHandler());
 			p.Add<TextStepper.IHandler>(() => new ThemedTextStepperHandler());
 			p.Add<FilePicker.IHandler>(() => new ThemedFilePickerHandler());
 			p.Add<DocumentControl.IHandler>(() => new ThemedDocumentControlHandler());

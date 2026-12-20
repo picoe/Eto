@@ -4,7 +4,7 @@ namespace Eto.GtkSharp.Forms.Controls
 	/// <summary>
 	/// Note: not used currently as we can't hide the text input portion of the SpinButton
 	/// </summary>
-	public class StepperHandler : GtkControl<Gtk.SpinButton, Stepper, Stepper.ICallback>, Stepper.IHandler
+	public class StepperHandler : GtkControl<Gtk.SpinButton, Stepper, Control.ICallback>
 	{
 #if GTK2
 		static Gtk.Adjustment DefaultAdjustment = new Gtk.Adjustment(0, 0, 2, 1, 1, 1);
@@ -34,19 +34,11 @@ namespace Eto.GtkSharp.Forms.Controls
 			Control.Input += Connector.HandleInput;
 		}
 
-		static object ValidDirection_Key = new object();
-
-		public StepperValidDirections ValidDirection
-		{
-			get { return Widget.Properties.Get(ValidDirection_Key, StepperValidDirections.Both); }
-			set { Widget.Properties.Set(ValidDirection_Key, value, UpdateState, StepperValidDirections.Both); }
-		}
-
 		void UpdateState()
 		{
 			int oldValue = Control.ValueAsInt;
 			disableNotification++;
-			switch (ValidDirection)
+			switch (Widget.ValidDirection)
 			{
 				case StepperValidDirections.Both:
 					Control.Wrap = true;
@@ -75,7 +67,7 @@ namespace Eto.GtkSharp.Forms.Controls
 		{
 			StepperDirection? dir = null;
 			int? newValue = null;
-			switch (ValidDirection)
+			switch (Widget.ValidDirection)
 			{
 				case StepperValidDirections.Both:
 					dir = Control.ValueAsInt == 1 ? StepperDirection.Up : StepperDirection.Down;
@@ -104,17 +96,22 @@ namespace Eto.GtkSharp.Forms.Controls
 		}
 
 
-		public override void AttachEvent(string id)
+		public override Action<Stepper, object> SetProperty(object property)
 		{
-			switch (id)
-			{
-				case Stepper.StepEvent:
-					Control.ValueChanged += Connector.HandleValueChanged;
-					break;
-				default:
-					base.AttachEvent(id);
-					break;
-			}
+			if (property == Stepper.ValidDirectionProperty)
+				return (c, value) => (c.Handler as StepperHandler)?.UpdateState();
+			return base.SetProperty(property);
+		}
+
+		public override Action<Stepper> GetEvent(object evt)
+		{
+			if (evt == Stepper.StepEvent)
+				return c =>
+				{
+					var h = (StepperHandler)c.Handler;
+					h.Control.ValueChanged += h.Connector.HandleValueChanged;
+				};
+			return base.GetEvent(evt);
 		}
 
 		protected new StepperConnector Connector { get { return (StepperConnector)base.Connector; } }
@@ -136,7 +133,7 @@ namespace Eto.GtkSharp.Forms.Controls
 					return;
 				var dir = h.GetDirection();
 				if (dir != null)
-					h.Callback.OnStep(h.Widget, new StepperEventArgs(dir.Value));
+					Stepper.StepEvent.Raise(h.Widget, new StepperEventArgs(dir.Value));
 			}
 
 			[GLib.ConnectBefore]

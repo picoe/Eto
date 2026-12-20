@@ -4,7 +4,7 @@ static class EventLookup
 {
 	static readonly Dictionary<Type, List<EventDeclaration>> registeredEvents = new Dictionary<Type, List<EventDeclaration>>();
 	static readonly Assembly etoAssembly = typeof(EventLookup).Assembly;
-	static readonly Dictionary<Type, string[]> externalEvents = new Dictionary<Type, string[]>();
+	static readonly Dictionary<Type, object[]> externalEvents = new Dictionary<Type, object[]>();
 
 	/// <summary>
 	/// Controls are not always built on a single thread. 
@@ -14,13 +14,23 @@ static class EventLookup
 
 	struct EventDeclaration
 	{
-		public readonly string Identifier;
+		public readonly object Identifier;
 		public readonly MethodInfo Method;
 
-		public EventDeclaration(MethodInfo method, string identifier)
+		public EventDeclaration(MethodInfo method, object identifier)
 		{
 			Method = method;
 			Identifier = identifier;
+		}
+	}
+
+	public static void Register<T, TArgs>(Expression<Action<T, TArgs>> expression, object identifier)
+	{
+		var method = ((MethodCallExpression)expression.Body).Method;
+		lock (cacheLock)
+		{
+			var declarations = GetDeclarations(typeof(T));
+			declarations.Add(new EventDeclaration(method, identifier));
 		}
 	}
 
@@ -41,13 +51,17 @@ static class EventLookup
 		if (type.Assembly == etoAssembly)
 			return;
 
-		if (widget.Handler is Widget.IHandler handler)
+		var handler2 = widget.Handler as IHandler2;
+		var handler = widget.Handler as Widget.IHandler;
+
+		var events = GetEvents(type);
+		for (int i = 0; i < events.Length; i++)
 		{
-			var ids = GetEvents(type);
-			for (int i = 0; i < ids.Length; i++)
-			{
-				handler.HandleEvent(ids[i], true);
-			}
+			var evt = events[i];
+			if (evt is string id)
+				handler?.HandleEvent(id, true);
+			else
+				handler2?.AttachEvent(widget, evt);
 		}
 	}
 
@@ -61,7 +75,7 @@ static class EventLookup
 		return Array.IndexOf(events, identifier) >= 0;
 	}
 
-	static string[] GetEvents(Type type)
+	static object[] GetEvents(Type type)
 	{
 		lock (cacheLock)
 		{
@@ -74,7 +88,7 @@ static class EventLookup
 		}
 	}
 
-	static IEnumerable<string> FindTypeEvents(Type type)
+	static IEnumerable<object> FindTypeEvents(Type type)
 	{
 		var externalTypes = new List<Type>();
 		var current = type;

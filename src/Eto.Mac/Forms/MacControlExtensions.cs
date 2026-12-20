@@ -32,6 +32,16 @@ namespace Eto.Mac.Forms
 			return child == null ? null : child.GetMacControl();
 		}
 
+		public static IMacControlHandler2 GetMacControl2(this Control control)
+		{
+			if (control == null)
+				return null;
+			if (control.Handler is IMacControlHandler2 container)
+				return container;
+			var child = control.ControlObject as Control;
+			return child?.GetMacControl2();
+		}
+
 		public static NSView GetContainerView(this Widget control)
 		{
 			if (control == null)
@@ -39,6 +49,8 @@ namespace Eto.Mac.Forms
 			var containerHandler = control.Handler as IMacControlHandler;
 			if (containerHandler != null)
 				return containerHandler.ContainerControl;
+			if (control.Handler is IMacControlHandler2 containerHandler2)
+				return containerHandler2.GetContainerControl(control);
 			var childControl = control.ControlObject as Control;
 			if (childControl != null)
 				return childControl.GetContainerView();

@@ -1,6 +1,6 @@
 namespace Eto.Wpf.Forms.Controls
 {
-	public class StepperHandler : WpfControl<EtoButtonSpinner, Stepper, Stepper.ICallback>, Stepper.IHandler
+	public class StepperHandler : WpfControl<EtoButtonSpinner, Stepper, Control.ICallback>
 	{
 		public StepperHandler()
 		{
@@ -10,23 +10,25 @@ namespace Eto.Wpf.Forms.Controls
 			};
 		}
 
-		public StepperValidDirections ValidDirection
+		public override Func<Stepper, object> GetProperty(object property)
 		{
-			get { return Control.ValidSpinDirection.ToEto(); }
-			set { Control.ValidSpinDirection = value.ToWpf(); }
+			if (property == Stepper.ValidDirectionProperty)
+				return c => ((StepperHandler)c.Handler).Control.ValidSpinDirection.ToEto();
+			return base.GetProperty(property);
 		}
 
-		public override void AttachEvent(string id)
+		public override Action<Stepper, object> SetProperty(object property)
 		{
-			switch (id)
-			{
-				case Stepper.StepEvent:
-					Control.Spin += (sender, e) => Callback.OnStep(Widget, new StepperEventArgs(e.Direction == SpinDirection.Increase ? StepperDirection.Up : StepperDirection.Down));
-					break;
-				default:
-					base.AttachEvent(id);
-					break;
-			}
+			if (property == Stepper.ValidDirectionProperty)
+				return (c, value) => ((StepperHandler)c.Handler).Control.ValidSpinDirection = ((StepperValidDirections)value).ToWpf();
+			return base.SetProperty(property);
+		}
+
+		public override Action<Stepper> GetEvent(object evt)
+		{
+			if (evt == Stepper.StepEvent)
+				return c => ((StepperHandler)c.Handler).Control.Spin += (sender, e) => Stepper.StepEvent.Raise(c, new StepperEventArgs(e.Direction == SpinDirection.Increase ? StepperDirection.Up : StepperDirection.Down));
+			return base.GetEvent(evt);
 		}
 	}
 }

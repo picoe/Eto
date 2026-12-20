@@ -39,7 +39,7 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 		get
 		{
 			Application.Instance?.EnsureUIThread();
-			return (IHandler)base.Handler;
+			return base.Handler as IHandler;
 		}
 	}
 
@@ -601,7 +601,7 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 	protected virtual void OnPreLoad(EventArgs e)
 	{
 		Properties.TriggerEvent(PreLoadKey, this, e);
-		Handler.OnPreLoad(e);
+		Handler?.OnPreLoad(e);
 
 		OnApplyCascadingStyles();
 	}
@@ -636,7 +636,7 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 			throw new InvalidOperationException(string.Format(CultureInfo.CurrentCulture, "Control was loaded more than once"));
 #endif
 		Properties.TriggerEvent(LoadKey, this, e);
-		Handler.OnLoad(e);
+		Handler?.OnLoad(e);
 		Loaded = true;
 	}
 
@@ -664,7 +664,7 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 	protected virtual void OnLoadComplete(EventArgs e)
 	{
 		Properties.TriggerEvent(LoadCompleteKey, this, e);
-		Handler.OnLoadComplete(e);
+		Handler?.OnLoadComplete(e);
 	}
 
 	static readonly object UnLoadKey = new object();
@@ -694,7 +694,7 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 		Loaded = false;
 		IsLoadComplete = false;
 		Properties.TriggerEvent(UnLoadKey, this, e);
-		Handler.OnUnLoad(e);
+		Handler?.OnUnLoad(e);
 	}
 
 	/// <summary>
@@ -884,7 +884,7 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 	/// </remarks>
 	public void Invalidate()
 	{
-		Handler.Invalidate(true);
+		Handler?.Invalidate(true);
 	}
 
 	/// <summary>
@@ -896,7 +896,7 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 	/// <param name="invalidateChildren"><c>True</c> to invalidate all children, <c>false</c> to only invalidate the container</param>
 	public void Invalidate(bool invalidateChildren)
 	{
-		Handler.Invalidate(invalidateChildren);
+		Handler?.Invalidate(invalidateChildren);
 	}
 
 	/// <summary>
@@ -908,7 +908,7 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 	/// <param name="rect">Rectangle to repaint</param>
 	public void Invalidate(Rectangle rect)
 	{
-		Handler.Invalidate(rect, true);
+		Handler?.Invalidate(rect, true);
 	}
 
 	/// <summary>
@@ -921,7 +921,7 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 	/// <param name="invalidateChildren"><c>True</c> to invalidate all children, <c>false</c> to only invalidate the container</param>
 	public void Invalidate(Rectangle rect, bool invalidateChildren)
 	{
-		Handler.Invalidate(rect, invalidateChildren);
+		Handler?.Invalidate(rect, invalidateChildren);
 	}
 
 	/// <summary>
@@ -955,9 +955,11 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 	/// <value>The size you set before the control is loaded, otherwise its actual size</value>
 	public virtual Size Size
 	{
-		get { return Handler.Size; }
-		set { Handler.Size = value; }
+		get { return Handler?.Size ?? Properties.Get(SizeProperty); }
+		set { if (Handler != null) Handler.Size = value; else Properties.Set(SizeProperty, value); }
 	}
+
+	public static readonly DependencyProperty<Control, Size> SizeProperty = new DependencyProperty<Control, Size>(new Size(-1, -1));
 
 	/// <summary>
 	/// Gets the preferred size of this control given infinite space available.
@@ -974,7 +976,7 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 	{
 		// hack for now for dynamic layouts.. this should be moved to the Measure infrastructure when implemented..
 		InternalEnsureLayout();
-		return Handler.GetPreferredSize(availableSize);
+		return Handler?.GetPreferredSize(availableSize) ?? SizeF.Empty;
 	}
 
 	internal virtual void InternalEnsureLayout()
@@ -1039,9 +1041,17 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 	[sc.DefaultValue(true)]
 	public virtual bool Enabled
 	{
-		get => Handler.Enabled;
-		set => Handler.Enabled = value;
+		get => Handler?.Enabled ?? Properties.Get(EnabledProperty);
+		set
+		{
+			if (Handler != null)
+				Handler.Enabled = value;
+			else
+				Properties.Set(EnabledProperty, value);
+		}
 	}
+
+	public static readonly DependencyProperty<Control, bool> EnabledProperty = new DependencyProperty<Control, bool>(true);
 
 	/// <summary>
 	/// Gets or sets a value indicating whether this <see cref="Eto.Forms.Control"/> is visible to the user.
@@ -1053,9 +1063,11 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 	[sc.DefaultValue(true)]
 	public virtual bool Visible
 	{
-		get { return Handler.Visible; }
-		set { Handler.Visible = value; }
+		get { return Handler?.Visible ?? Properties.Get(VisibleProperty); }
+		set { if (Handler != null) Handler.Visible = value; else Properties.Set(VisibleProperty, value); }
 	}
+
+	public static readonly DependencyProperty<Control, bool> VisibleProperty = new DependencyProperty<Control, bool>(true);
 
 	/// <summary>
 	/// Gets the container which this control has been added to, if any
@@ -1095,7 +1107,7 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 			var old = VisualParent;
 			if (Properties.TrySet(VisualParent_Key, value))
 			{
-				Handler.SetParent(old, value);
+				Handler?.SetParent(old, value);
 			}
 		}
 	}
@@ -1271,7 +1283,7 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 	/// Attempts to set the keyboard input focus to this control, or the first child that accepts focus.
 	/// For Windows, this will bring it to front and activate it.
 	/// </summary>
-	public virtual void Focus() => Handler.Focus();
+	public virtual void Focus() => Handler?.Focus();
 
 
 	static readonly object SuspendCount_Key = new object();
@@ -1301,7 +1313,7 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 	public virtual void SuspendLayout()
 	{
 		SuspendCount++;
-		Handler.SuspendLayout();
+		Handler?.SuspendLayout();
 	}
 
 	/// <summary>
@@ -1318,7 +1330,7 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 			throw new InvalidOperationException("Control is not suspended. You must balance calls to Resume() with Suspend()");
 		SuspendCount = --count;
 
-		Handler.ResumeLayout();
+		Handler?.ResumeLayout();
 	}
 
 	/// <summary>
@@ -1377,21 +1389,21 @@ public partial class Control : BindableWidget, IMouseInputSource, IKeyboardInput
 	/// <param name="systemCommand">System command</param>
 	/// <param name="command">Command to execute, or null to restore to the default behavior</param>
 	/// <seealso cref="SupportedPlatformCommands"/>
-	public void MapPlatformCommand(string systemCommand, Command command) => Handler.MapPlatformCommand(systemCommand, command);
+	public void MapPlatformCommand(string systemCommand, Command command) => Handler?.MapPlatformCommand(systemCommand, command);
 
 	/// <summary>
 	/// Converts a point from screen space to control space.
 	/// </summary>
 	/// <returns>The point in control space</returns>
 	/// <param name="point">Point in screen space</param>
-	public PointF PointFromScreen(PointF point) => Handler.PointFromScreen(point);
+	public PointF PointFromScreen(PointF point) => Handler?.PointFromScreen(point) ?? PointF.Empty;
 
 	/// <summary>
 	/// Converts a point from control space to screen space
 	/// </summary>
 	/// <returns>The point in screen space</returns>
 	/// <param name="point">Point in control space</param>
-	public PointF PointToScreen(PointF point) => Handler.PointToScreen(point);
+	public PointF PointToScreen(PointF point) => Handler?.PointToScreen(point) ?? PointF.Empty;
 
 	/// <summary>
 	/// Converts a rectangle from control space to screen space

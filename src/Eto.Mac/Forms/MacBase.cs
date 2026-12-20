@@ -1,5 +1,21 @@
 namespace Eto.Mac.Forms
 {
+	public interface IMacControlHandler2
+	{
+		NSView GetContainerControl(Widget widget);
+
+		SizeF GetPreferredSize(Widget widget, SizeF availableSize);
+	}
+
+	public class MacViewHandler2<TWidget, TControl> : WidgetHandler2<TWidget, TControl>, IMacControlHandler2
+		where TWidget : Control
+		where TControl : NSView, new()
+	{
+		public virtual NSView GetContainerControl(Widget widget) => GetControl((TWidget)widget);
+
+		public virtual SizeF GetPreferredSize(Widget widget, SizeF availableSize) => SizeF.Empty;
+	}
+
 	public interface IMacControlHandler
 	{
 		NSView ContainerControl { get; }

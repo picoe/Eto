@@ -214,7 +214,7 @@ namespace Eto.GtkSharp
 #pragma warning restore CS0618 // Type or member is obsolete
 			p.Add<WebView.IHandler>(() => new WebViewHandler());
 			p.Add<RichTextArea.IHandler>(() => new RichTextAreaHandler());
-			p.Add<Stepper.IHandler>(() => new ThemedStepperHandler());
+			p.AddHandler<Stepper>(() => new ThemedStepperHandler());
 			p.Add<TextStepper.IHandler>(() => new TextStepperHandler());
 			p.Add<ButtonSegmentedItem.IHandler>(() => new ThemedButtonSegmentedItemHandler());
 			p.Add<MenuSegmentedItem.IHandler>(() => new ThemedMenuSegmentedItemHandler());

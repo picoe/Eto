@@ -7,18 +7,19 @@ using System.Threading.Tasks;
 
 namespace Eto.WinUI.Forms.Controls;
 
-public class StepperHandler : WinUIControl<SpinButton, Stepper, Stepper.ICallback>, Stepper.IHandler
+public class StepperHandler : WinUIControl<SpinButton, Stepper, Control.ICallback>
 {
-	StepperValidDirections _validDirection = StepperValidDirections.Both;
-	public StepperValidDirections ValidDirection
+	public override Action<Stepper, object> SetProperty(object property)
 	{
-		get => _validDirection;
-		set
-		{
-			_validDirection = value;
-			Control.UpEnabled = value.HasFlag(StepperValidDirections.Up);
-			Control.DownEnabled = value.HasFlag(StepperValidDirections.Down);
-		}
+		if (property == Stepper.ValidDirectionProperty)
+			return (c, value) =>
+			{
+				var h = (StepperHandler)c.Handler;
+				var dir = (StepperValidDirections)value;
+				h.Control.UpEnabled = dir.HasFlag(StepperValidDirections.Up);
+				h.Control.DownEnabled = dir.HasFlag(StepperValidDirections.Down);
+			};
+		return base.SetProperty(property);
 	}
 
 	protected override SpinButton CreateControl() => new();

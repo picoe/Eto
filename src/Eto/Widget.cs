@@ -91,6 +91,8 @@ public abstract class Widget : IHandlerSource, IDisposable, ICallbackSource
 		internal set => _handler = value;
 	}
 
+	public IHandler2 Handler2 => Handler as IHandler2;
+
 	/// <summary>
 	/// Gets the native platform-specific handle for integration purposes
 	/// </summary>
@@ -371,6 +373,7 @@ public abstract class Widget : IHandlerSource, IDisposable, ICallbackSource
 	protected void Initialize()
 	{
 		WidgetHandler?.Initialize();
+		Handler2?.Initialize(this);
 		EventLookup.HookupEvents(this);
 		Platform.Instance.TriggerWidgetCreated(new WidgetCreatedEventArgs(this));
 	}

@@ -104,7 +104,7 @@ namespace Eto.WinForms
 			p.Add<TreeView.IHandler>(() => new TreeViewHandler());
 #pragma warning restore CS0618 // Type or member is obsolete
 			p.Add<RichTextArea.IHandler>(() => new RichTextAreaHandler());
-			p.Add<Stepper.IHandler>(() => new ThemedStepperHandler());
+			p.AddHandler<Stepper>(() => new ThemedStepperHandler());
 			p.Add<TextStepper.IHandler>(() => new TextStepperHandler());
 			p.Add<FilePicker.IHandler>(() => new ThemedFilePickerHandler());
 			p.Add<DocumentControl.IHandler>(() => new ThemedDocumentControlHandler());

@@ -595,6 +595,11 @@ public abstract class Platform
 		Add(typeof(T), instantiator);
 	}
 
+	public void AddHandler<T>(Func<IHandler2> instantiator)
+	{
+		Add(typeof(T), instantiator);
+	}
+
 	/// <summary>
 	/// Add the specified type and instantiator.
 	/// </summary>
@@ -676,6 +681,14 @@ public abstract class Platform
 			// load the assembly of the handler type (needed when type is a subclass)
 			if (EnsureAssemblyLoaded(handler.Type.Assembly))
 				return FindHandler(type);
+		}
+
+		// widgets with an IHandler2 are registered by their own type
+		if (instantiatorMap.TryGetValue(type, out var activator2))
+		{
+			info = new HandlerInfo(true, activator2);
+			handlerMap[type] = info;
+			return info;
 		}
 
 		// load the assembly of the target type (can be a subclass)
