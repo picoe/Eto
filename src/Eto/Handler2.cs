@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 namespace Eto;
 
 public class DependencyProperty<TControl, TValue>
@@ -119,26 +120,14 @@ public class WidgetHandler2<TWidget> : IHandler2
 		return null;
 	}
 
-	static Dictionary<object, Action<TWidget>> s_events;
-	static Dictionary<object, Action<TWidget>> events => s_events ?? (s_events = new Dictionary<object, Action<TWidget>>());
-	static Dictionary<object, Func<TWidget, object>> s_getprops;
-	static Dictionary<object, Func<TWidget, object>> getprops => s_getprops ?? (s_getprops = new Dictionary<object, Func<TWidget, object>>());
-	static Dictionary<object, Action<TWidget, object>> s_setprops;
-	static Dictionary<object, Action<TWidget, object>> setprops => s_setprops ?? (s_setprops = new Dictionary<object, Action<TWidget, object>>());
-
+	// keyed by handler type too, as handlers for the same widget type share these statics
+	static readonly ConcurrentDictionary<(Type, object), Action<TWidget>> events = new ConcurrentDictionary<(Type, object), Action<TWidget>>();
+	static readonly ConcurrentDictionary<(Type, object), Func<TWidget, object>> getprops = new ConcurrentDictionary<(Type, object), Func<TWidget, object>>();
+	static readonly ConcurrentDictionary<(Type, object), Action<TWidget, object>> setprops = new ConcurrentDictionary<(Type, object), Action<TWidget, object>>();
 
 	void IHandler2.AttachEvent(object widget, object evt) => GetAttachEvent(evt)?.Invoke((TWidget)widget);
 
-	Action<TWidget> GetAttachEvent(object evt)
-	{
-		Action<TWidget> del;
-		if (events.TryGetValue(evt, out del))
-			return del;
-
-		del = GetEvent(evt);
-		events.Add(evt, del);
-		return del;
-	}
+	Action<TWidget> GetAttachEvent(object evt) => events.GetOrAdd((GetType(), evt), k => GetEvent(k.Item2));
 
 	bool IHandler2.SupportsEvent(object evt) => GetAttachEvent(evt) != null;
 
@@ -146,7 +135,7 @@ public class WidgetHandler2<TWidget> : IHandler2
 
 	bool IHandler2.TryGetValue(object widget, object prop, out object value)
 	{
-		var getDelegate = GetProperty(prop);
+		var getDelegate = GetGetProperty(prop);
 		if (getDelegate != null)
 		{
 			value = getDelegate((TWidget)widget);
@@ -158,7 +147,7 @@ public class WidgetHandler2<TWidget> : IHandler2
 
 	bool IHandler2.TrySetValue(object widget, object prop, object value)
 	{
-		var setDelegate = SetProperty(prop);
+		var setDelegate = GetSetProperty(prop);
 		if (setDelegate != null)
 		{
 			setDelegate((TWidget)widget, value);
@@ -167,27 +156,9 @@ public class WidgetHandler2<TWidget> : IHandler2
 		return false;
 	}
 
-	Action<TWidget, object> GetSetProperty(object prop)
-	{
-		Action<TWidget, object> del;
-		if (setprops.TryGetValue(prop, out del))
-			return del;
+	Action<TWidget, object> GetSetProperty(object prop) => setprops.GetOrAdd((GetType(), prop), k => SetProperty(k.Item2));
 
-		del = SetProperty(prop);
-		setprops.Add(prop, del);
-		return del;
-	}
-
-	Func<TWidget, object> GetGetProperty(object prop)
-	{
-		Func<TWidget, object> del;
-		if (getprops.TryGetValue(prop, out del))
-			return del;
-
-		del = GetProperty(prop);
-		getprops.Add(prop, del);
-		return del;
-	}
+	Func<TWidget, object> GetGetProperty(object prop) => getprops.GetOrAdd((GetType(), prop), k => GetProperty(k.Item2));
 
 	void IHandler2.Initialize(object widget) => Initialize((TWidget)widget);
 }
