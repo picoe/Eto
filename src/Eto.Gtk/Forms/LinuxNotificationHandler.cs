@@ -113,7 +113,8 @@ namespace Eto.GtkSharp.Forms
 			if (!string.IsNullOrEmpty(name))
 				return name;
 
-			return entryAssembly?.GetName().Name ?? "Eto";
+			// GLib's name falls back to the program name, so it is never the toolkit's.
+			return entryAssembly?.GetName().Name ?? GLib.Global.ApplicationName;
 		}
 
 		public static void DeInit()
