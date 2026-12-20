@@ -60,7 +60,10 @@ namespace Eto.GtkSharp.Forms
 
 		private static bool init;
 		private static bool allowactions;
-		private static MethodInfo activatedmethod;
+
+		// libnotify keeps the callback until the notification is gone, which can be long after Show() returns,
+		// so the delegate must stay reachable or the GC frees its native thunk while it is still in use.
+		private static readonly ActivatedDelegate activatedDelegate = Activated;
 
 		public static void Init()
 		{
@@ -79,16 +82,6 @@ namespace Eto.GtkSharp.Forms
 					if (item.ToString() == "actions")
 					{
 						allowactions = true;
-						break;
-					}
-				}
-
-				var methods = typeof(LinuxNotificationHandler).GetMethods(BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic);
-				foreach(var m in methods)
-				{
-					if (m.Name == "Activated")
-					{
-						activatedmethod = m;
 						break;
 					}
 				}
@@ -158,7 +151,7 @@ namespace Eto.GtkSharp.Forms
 					notification.Handle,
 					"default",
 					"default",
-					Delegate.CreateDelegate(typeof(ActivatedDelegate), activatedmethod),
+					activatedDelegate,
 					data,
 					IntPtr.Zero
 				);
