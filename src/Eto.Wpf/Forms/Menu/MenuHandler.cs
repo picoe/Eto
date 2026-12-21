@@ -11,7 +11,7 @@ namespace Eto.Wpf.Forms.Menu
 			var parentHost = Widget.Parents.Select(r => r.Handler).OfType<IInputBindingHost>().LastOrDefault();
 			if (parentHost == null)
 				return;
-			element.InputBindings.RemoveKeyBindings(element);
+			parentHost.InputBindings.RemoveKeyBindings(element);
 		}
 
 		protected void AddKeyBindings(sw.FrameworkElement element)

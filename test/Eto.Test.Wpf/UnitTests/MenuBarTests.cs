@@ -36,5 +36,61 @@ namespace Eto.Test.Wpf.UnitTests
 				Assert.That(kb.Modifiers, Is.EqualTo(swi.ModifierKeys.Control));
 			});
 		}
+
+		[Test]
+		public void ChangingShortcutShouldReplaceInputBindingOnWindow()
+		{
+			Invoke(() =>
+			{
+				var item = new ButtonMenuItem { Text = "Click Me!", Shortcut = Keys.Control | Keys.N };
+				var form = CreateFormWithMenu(item);
+
+				item.Shortcut = Keys.Control | Keys.M;
+
+				var host = (IInputBindingHost)form.Handler;
+				Assert.That(host.InputBindings.Count, Is.EqualTo(1));
+				var kb = (EtoKeyGesture)host.InputBindings[0].Gesture;
+				Assert.That(kb.Key, Is.EqualTo(swi.Key.M));
+				Assert.That(kb.Modifiers, Is.EqualTo(swi.ModifierKeys.Control));
+			});
+		}
+
+		[Test]
+		public void ClearingShortcutShouldRemoveInputBindingFromWindow()
+		{
+			Invoke(() =>
+			{
+				var item = new ButtonMenuItem { Text = "Click Me!", Shortcut = Keys.Control | Keys.N };
+				var form = CreateFormWithMenu(item);
+
+				item.Shortcut = Keys.None;
+
+				var host = (IInputBindingHost)form.Handler;
+				Assert.That(host.InputBindings.Count, Is.EqualTo(0));
+			});
+		}
+
+		[Test]
+		public void RemovingItemShouldRemoveInputBindingFromWindow()
+		{
+			Invoke(() =>
+			{
+				var item = new ButtonMenuItem { Text = "Click Me!", Shortcut = Keys.Control | Keys.N };
+				var form = CreateFormWithMenu(item);
+
+				((SubMenuItem)form.Menu.Items[0]).Items.Remove(item);
+
+				var host = (IInputBindingHost)form.Handler;
+				Assert.That(host.InputBindings.Count, Is.EqualTo(0));
+			});
+		}
+
+		static Form CreateFormWithMenu(MenuItem item)
+		{
+			var form = new Form();
+			form.Menu = new MenuBar();
+			form.Menu.Items.Add(new SubMenuItem { Text = "File", Items = { item } });
+			return form;
+		}
 	}
 }
