@@ -869,11 +869,51 @@ public class WebView2Handler : BaseHandler, WebView.IHandler
 		CoreWebView2.ExecuteScriptAsync("window.eto = { postMessage: function(message) { window.chrome.webview.postMessage(message); } };");
 	}
 
+#if WPF
+	Uri pendingUrl;
+#endif
+
 	public Uri Url
 	{
+#if WPF
+		get => pendingUrl ?? Control.Source;
+		set
+		{
+			if (webView2Ready)
+			{
+				// A callback earlier in the queue can replace the pending URL.
+				pendingUrl = null;
+				Control.Source = value;
+				return;
+			}
+
+			// WPF can implicitly initialize with the default environment on Source assignment
+			// while OnInitializeWebView2Async is still awaiting the application's environment.
+			if (value != null && !value.IsAbsoluteUri)
+				throw new ArgumentException("Expected an absolute URL.", nameof(value));
+
+			// Keep the last assignment in order with queued LoadHtml calls.
+			if (pendingUrl != null)
+				delayedActions.Remove(ApplyPendingUrl);
+			pendingUrl = value;
+			if (value != null)
+				RunWhenReady(ApplyPendingUrl);
+		}
+#else
 		get { return Control.Source; }
 		set { Control.Source = value; }
+#endif
 	}
+
+#if WPF
+	void ApplyPendingUrl()
+	{
+		var url = pendingUrl;
+		pendingUrl = null;
+		if (url != null && !Widget.IsDisposed)
+			Control.Source = url;
+	}
+#endif
 
 	public string DocumentTitle => CoreWebView2?.DocumentTitle;
 
