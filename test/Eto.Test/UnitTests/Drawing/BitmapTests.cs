@@ -599,6 +599,50 @@ namespace Eto.Test.UnitTests.Drawing
 			Assert.That(gottenColor.Bb, Is.EqualTo(255), "Blue should be 255");
 		});
 
+		[Test]
+		public void ScaledTranslucentImageShouldKeepColors() => Invoke(() =>
+		{
+			// scaling overshoots at the edge between black and white, which can leave a channel above its alpha
+			using var source = new Bitmap(20, 20, PixelFormat.Format32bppRgba);
+			using (var bd = source.Lock())
+			{
+				for (int y = 0; y < 20; y++)
+					for (int x = 0; x < 20; x++)
+						bd.SetPixel(x, y, x < 10 ? Color.FromArgb(0, 0, 0, 128) : Color.FromArgb(255, 255, 255, 128));
+			}
+
+			using var scaled = new Bitmap(30, 30, PixelFormat.Format32bppRgba);
+			using (var g = new Graphics(scaled))
+			{
+				g.ImageInterpolation = ImageInterpolation.High;
+				g.DrawImage(source, 0, 0, 30, 30);
+			}
+
+			void TestPixels(Func<int, int, Color> getPixel, string test)
+			{
+				for (int y = 1; y < 29; y++)
+				{
+					for (int x = 1; x < 29; x++)
+					{
+						var color = getPixel(x, y);
+						Assert.That(new[] { color.Gb, color.Bb }, Is.All.EqualTo(color.Rb), $"{test}: pixel at {x},{y} should be gray");
+						if (x >= 16)
+							Assert.That(color.Rb, Is.GreaterThan(200), $"{test}: pixel at {x},{y} should be light");
+					}
+				}
+			}
+
+			using (var bd = scaled.Lock())
+				TestPixels(bd.GetPixel, "Lock");
+			TestPixels(scaled.GetPixel, "GetPixel");
+
+			using var stream = new MemoryStream();
+			scaled.Save(stream, ImageFormat.Png);
+			stream.Position = 0;
+			using var saved = new Bitmap(stream);
+			TestPixels(saved.GetPixel, "Save");
+		});
+
 		[TestCase(PixelFormat.Format24bppRgb, true)]
 		[TestCase(PixelFormat.Format32bppRgb, true)]
 		[TestCase(PixelFormat.Format32bppRgba, true)]
