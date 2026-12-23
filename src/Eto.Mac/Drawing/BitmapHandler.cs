@@ -45,11 +45,12 @@ namespace Eto.Mac.Drawing
 			var b = (uint)(byte)(bitmapData >> 16);
 			var g = (uint)(byte)(bitmapData >> 8);
 			var r = (uint)(byte)(bitmapData);
-			if (a > 0 && PremultipliedAlpha)
+			if (a > 0 && a < 255 && PremultipliedAlpha)
 			{
-				b = b * 255 / a;
-				g = g * 255 / a;
-				r = r * 255 / a;
+				// Scaling an image can leave a channel above its alpha, and what exceeds 255 would run over into the next channel.
+				b = Math.Min(255, b * 255 / a);
+				g = Math.Min(255, g * 255 / a);
+				r = Math.Min(255, r * 255 / a);
 			}
 			return unchecked((int)((a << 24) | (r << 16) | (g << 8) | (b)));
 		}
