@@ -743,6 +743,14 @@ namespace Eto.GtkSharp.Forms
 				var cr = args.Cr;
 				var color = handler.BackgroundColor;
 				cr.Save();
+				// With client-side decorations the window's surface also holds the shadow margin and the
+				// titlebar, so paint only the area of the window's content.
+				if (handler.Control.Child is Gtk.Widget child)
+				{
+					var area = child.Allocation;
+					cr.Rectangle(area.X, area.Y, area.Width, area.Height);
+					cr.Clip();
+				}
 				if (color.A > 0)
 				{
 					cr.SetSourceRGBA(color.R, color.G, color.B, color.A);
