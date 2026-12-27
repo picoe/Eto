@@ -387,13 +387,18 @@ public class ThemedDocumentControlHandler : ThemedContainerHandler<TableLayout, 
 
 	void SetPageContent()
 	{
-		contentPanel.Content = null;
+		var tab = selectedIndex >= 0 ? GetPageHandler(selectedIndex) : null;
 
-		if (selectedIndex >= 0)
+		// Only swap the content when showing a different page. Taking out the current page unloads all of its
+		// controls and loses the focus, e.g. when setting DocumentPage.Text while typing in the page.
+		if (!ReferenceEquals(contentPanel.Content, tab?.Control))
 		{
-			var tab = GetPageHandler(selectedIndex);
+			contentPanel.Content = null;
+			contentPanel.Content = tab?.Control;
+		}
 
-			contentPanel.Content = tab.Control;
+		if (tab != null)
+		{
 			var activerec = tab.Rect;
 			if (activerec.X + activerec.Width > tabDrawable.Width)
 				startx += tabDrawable.Width - activerec.X - activerec.Width;

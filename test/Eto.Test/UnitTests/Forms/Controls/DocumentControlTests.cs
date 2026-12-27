@@ -58,5 +58,47 @@ namespace Eto.Test.UnitTests.Forms.Controls
 				Assert.That(page2.Loaded, Is.False, "#7");
 			});
 		}
+
+		[Test]
+		public void ChangingSelectedPagePropertiesShouldNotReloadContent()
+		{
+			TextBox textBox = null;
+			DocumentPage page = null;
+			var unloadCount = 0;
+
+			Shown(form =>
+			{
+				textBox = new TextBox();
+				textBox.UnLoad += (sender, e) => unloadCount++;
+				page = new DocumentPage(new StackLayout { Items = { new TextBox(), textBox } }) { Text = "Page 1" };
+
+				var ctl = new DocumentControl();
+				ctl.Pages.Add(page);
+				ctl.Pages.Add(new DocumentPage(new Panel()) { Text = "Page 2" });
+				return ctl;
+			}, ctl =>
+			{
+				textBox.Focus();
+				var hadFocus = textBox.HasFocus;
+
+				page.Text = "Page 1*";
+				Assert.That(unloadCount, Is.EqualTo(0), "#1 Text");
+				page.HasUnsavedChanges = true;
+				Assert.That(unloadCount, Is.EqualTo(0), "#2 HasUnsavedChanges");
+				page.Closable = false;
+				Assert.That(unloadCount, Is.EqualTo(0), "#3 Closable");
+				page.Image = TestIcons.TestImage;
+				Assert.That(unloadCount, Is.EqualTo(0), "#4 Image");
+
+				Assert.That(textBox.Loaded, Is.True, "#5");
+				Assert.That(textBox.HasFocus, Is.EqualTo(hadFocus), "#6");
+
+				// replacing the content still loads and unloads
+				var newContent = new Panel();
+				page.Content = newContent;
+				Assert.That(unloadCount, Is.EqualTo(1), "#7");
+				Assert.That(newContent.Loaded, Is.True, "#8");
+			});
+		}
 	}
 }
