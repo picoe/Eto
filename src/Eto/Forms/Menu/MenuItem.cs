@@ -227,6 +227,7 @@ public abstract class MenuItem : Menu, ICommandItem
 	/// <summary>
 	/// Gets or sets the shortcut key the user can press to activate the menu item.
 	/// </summary>
+	/// <remarks>Windows Forms displays punctuation shortcuts using their symbols, such as <c>Ctrl+,</c> for Control and comma.</remarks>
 	/// <value>The shortcut key.</value>
 	public Keys Shortcut
 	{

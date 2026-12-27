@@ -50,13 +50,17 @@ namespace Eto.WinForms.Forms.Menu
 				{
 					Control.ShortcutKeys = key;
 					Widget.Properties.Set(CustomShortcutKey, default(Keys));
+					// WinForms displays OEM key names (e.g. Oemcomma) instead of punctuation.
+					var code = key & swf.Keys.KeyCode;
+					var isPunctuation = code is >= swf.Keys.Oem1 and <= swf.Keys.Oem3
+						or >= swf.Keys.Oem4 and <= swf.Keys.Oem7;
+					Control.ShortcutKeyDisplayString = isPunctuation ? value.ToShortcutString() : null;
 				}
 				else
 				{
 					Control.ShortcutKeys = swf.Keys.None;
 					Widget.Properties.Set(CustomShortcutKey, value);
-					if (value != Keys.None)
-						Control.ShortcutKeyDisplayString = value.ToShortcutString();
+					Control.ShortcutKeyDisplayString = value == Keys.None ? null : value.ToShortcutString();
 				}
 			}
 		}
