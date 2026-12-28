@@ -14,14 +14,22 @@ on:
         required: true
         type: string
 
+permissions:
+  contents: read
+
 jobs:
   set-version-and-pr:
     runs-on: ubuntu-latest
+    # create-pull-request pushes the version-bump branch and opens the pull request
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v6

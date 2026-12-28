@@ -12,6 +12,20 @@ on:
         description: Version to build every package as, e.g. 1.2.3
         type: string
         default: ''
+    # the Mac job signs and notarizes the release build with these
+    secrets:
+      DEVID_CERTIFICATE_P12:
+        required: false
+      DEVID_CERTIFICATE_P12_PASSWORD:
+        required: false
+      DEVID_NAME:
+        required: false
+      AC_USERNAME:
+        required: false
+      AC_TEAMID:
+        required: false
+      AC_PASSWORD:
+        required: false
 
 env:
   DotNetVersion: "10.0.100"
@@ -35,6 +49,7 @@ jobs:
     - uses: actions/checkout@v7
       with:
         submodules: true
+        persist-credentials: false
 
     - name: Setup .NET Core
       uses: actions/setup-dotnet@v6
@@ -127,6 +142,7 @@ jobs:
     - uses: actions/checkout@v7
       with:
         submodules: true
+        persist-credentials: false
 
     - name: Setup .NET Core
       uses: actions/setup-dotnet@v6
@@ -239,6 +255,7 @@ jobs:
     - uses: actions/checkout@v7
       with:
         submodules: true
+        persist-credentials: false
 
     - name: Setup .NET Core
       uses: actions/setup-dotnet@v6
