@@ -26,13 +26,13 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@v6.1.0
         with:
           dotnet-version: '9.0.x'
 
@@ -42,7 +42,7 @@ jobs:
         run: dotnet build build/Build.proj /t:UpdateVersion "/p:SetVersion=$VERSION"
 
       - name: Create Pull Request
-        uses: peter-evans/create-pull-request@v8
+        uses: peter-evans/create-pull-request@v8.1.4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           title: "bump version to ${{ inputs.version }}"

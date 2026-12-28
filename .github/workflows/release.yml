@@ -54,7 +54,7 @@ jobs:
       contents: write
     steps:
     - name: Download nuget artifacts
-      uses: actions/download-artifact@v8
+      uses: actions/download-artifact@v8.0.2
       with:
         pattern: nuget-*
         path: nuget
@@ -89,7 +89,7 @@ jobs:
     outputs:
       version: ${{ steps.next.outputs.version }}
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@v7.0.1
       with:
         sparse-checkout: build/Common.props
         sparse-checkout-cone-mode: false
