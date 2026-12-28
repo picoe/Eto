@@ -12,6 +12,20 @@ on:
         description: Version to build every package as, e.g. 1.2.3
         type: string
         default: ''
+    # the Mac job signs and notarizes the release build with these
+    secrets:
+      DEVID_CERTIFICATE_P12:
+        required: false
+      DEVID_CERTIFICATE_P12_PASSWORD:
+        required: false
+      DEVID_NAME:
+        required: false
+      AC_USERNAME:
+        required: false
+      AC_TEAMID:
+        required: false
+      AC_PASSWORD:
+        required: false
 
 env:
   DotNetVersion: "10.0.100"
@@ -32,12 +46,13 @@ jobs:
       DotNetVersion: "11.0.100"
 
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@v7.0.1
       with:
         submodules: true
+        persist-credentials: false
 
     - name: Setup .NET Core
-      uses: actions/setup-dotnet@v6
+      uses: actions/setup-dotnet@v6.1.0
       with:
         dotnet-version: |
           10.0.100
@@ -50,14 +65,14 @@ jobs:
       run: dotnet build ${{ env.BuildParameters }} /p:Platform=Windows /t:Build /bl:artifacts/log/Build.Windows.binlog
 
     - name: Upload nuget artifacts
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@v7.0.2
       with:
         name: nuget-win
         path: artifacts/nuget/${{ env.BuildConfiguration }}/*.nupkg
 
     # The installers go in their own artifact, so leave them (and the builds behind them) out of this one.
     - name: Upload test artifacts
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@v7.0.2
       with:
         name: test-win
         path: |
@@ -70,7 +85,7 @@ jobs:
           !artifacts/test/*/**/*.msixbundle
 
     - name: Upload package artifacts
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@v7.0.2
       with:
         name: test-win-packages
         path: |
@@ -80,7 +95,7 @@ jobs:
           artifacts/test/*/${{ env.BuildConfiguration }}/**/*.msixbundle
 
     - name: Upload sample artifacts
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@v7.0.2
       with:
         name: samples-win
         path: artifacts/samples/*/${{ env.BuildConfiguration }}/**/*
@@ -114,7 +129,7 @@ jobs:
 
     - name: Upload log files
       if: ${{ failure() }}
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@v7.0.2
       with:
         name: log-win
         path: artifacts/log/**/*
@@ -124,12 +139,13 @@ jobs:
     runs-on: macos-26
 
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@v7.0.1
       with:
         submodules: true
+        persist-credentials: false
 
     - name: Setup .NET Core
-      uses: actions/setup-dotnet@v6
+      uses: actions/setup-dotnet@v6.1.0
       with:
         dotnet-version: ${{ env.DotNetVersion }}
 
@@ -143,13 +159,13 @@ jobs:
       run: sudo dotnet workload install macos --from-rollback-file dotnet-workloads.json
         
     - name: Setup XCode
-      uses: maxim-lobanov/setup-xcode@v1
+      uses: maxim-lobanov/setup-xcode@v1.7.0
       with:
         xcode-version: latest-stable
 
     - name: Import code signing certificate
       if: github.event_name != 'pull_request'
-      uses: apple-actions/import-codesign-certs@v7
+      uses: apple-actions/import-codesign-certs@v7.2.0
       with:
         p12-file-base64: ${{ secrets.DEVID_CERTIFICATE_P12 }}
         p12-password: ${{ secrets.DEVID_CERTIFICATE_P12_PASSWORD }}
@@ -182,14 +198,14 @@ jobs:
       run: dotnet build ${{ env.BuildParameters }} /p:Platform=Mac /t:Build /bl:artifacts/log/Build.Mac.binlog
 
     - name: Upload nuget artifacts
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@v7.0.2
       with:
         name: nuget-mac
         path: |
           artifacts/nuget/${{ env.BuildConfiguration }}/Eto.Platform.macOS*.nupkg
 
     - name: Upload test artifacts
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@v7.0.2
       with:
         name: test-mac
         path: |
@@ -224,7 +240,7 @@ jobs:
 
     - name: Upload log files
       if: ${{ failure() }}
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@v7.0.2
       with:
         name: log-mac
         path: |
@@ -236,12 +252,13 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@v7.0.1
       with:
         submodules: true
+        persist-credentials: false
 
     - name: Setup .NET Core
-      uses: actions/setup-dotnet@v6
+      uses: actions/setup-dotnet@v6.1.0
       with:
         dotnet-version: ${{ env.DotNetVersion }}
 
@@ -279,7 +296,7 @@ jobs:
     # The packages go in their own artifact, so leave them (and the self-contained build behind the
     # AppImage) out of this one.
     - name: Upload test artifacts
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@v7.0.2
       with:
         name: test-linux
         path: |
@@ -292,7 +309,7 @@ jobs:
           !artifacts/test/Eto.Test.Gtk/**/*.AppImage
 
     - name: Upload package artifacts
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@v7.0.2
       with:
         name: test-linux-packages
         path: |
@@ -302,7 +319,7 @@ jobs:
           artifacts/test/Eto.Test.Gtk/${{ env.BuildConfiguration }}/**/*.AppImage
 
     - name: Upload sample artifacts
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@v7.0.2
       with:
         name: samples-linux
         path: artifacts/samples/*/${{ env.BuildConfiguration }}/**/*
@@ -322,7 +339,7 @@ jobs:
 
     - name: Upload log files
       if: ${{ failure() }}
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@v7.0.2
       with:
         name: log-linux
         path: artifacts/log/**/*
@@ -333,7 +350,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
     steps:
       - name: Download nuget artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v8.0.2
         with:
           pattern: nuget-*
           merge-multiple: true
