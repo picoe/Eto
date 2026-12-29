@@ -124,10 +124,13 @@ namespace Eto.WinForms.Forms.Controls
 				var etoitem = item as EtoComboBoxItem;
 				var image = etoitem?.Image;
 
+				// the image is at the leading edge
+				var rightToLeft = RightToLeft == swf.RightToLeft.Yes;
 				if (image != null)
 				{
-					e.Graphics.DrawImage(image.ToSD(new Size(16, 16)), bounds.X, bounds.Y + Math.Max(0, (bounds.Height - 16) / 2), 16, 16);
-					bounds.X += 18;
+					e.Graphics.DrawImage(image.ToSD(new Size(16, 16)), rightToLeft ? bounds.Right - 16 : bounds.X, bounds.Y + Math.Max(0, (bounds.Height - 16) / 2), 16, 16);
+					if (!rightToLeft)
+						bounds.X += 18;
 					bounds.Width -= 18;
 				}
 
@@ -149,7 +152,8 @@ namespace Eto.WinForms.Forms.Controls
 				if (UsesButtonFrame && !Enabled && e.State.HasFlag(swf.DrawItemState.ComboBoxEdit))
 					foreColor = sd.SystemColors.GrayText;
 #endif
-				swf.TextRenderer.DrawText(e.Graphics, text, font, bounds, foreColor, swf.TextFormatFlags.Left | swf.TextFormatFlags.VerticalCenter);
+				var textFormat = rightToLeft ? swf.TextFormatFlags.Right | swf.TextFormatFlags.RightToLeft : swf.TextFormatFlags.Left;
+				swf.TextRenderer.DrawText(e.Graphics, text, font, bounds, foreColor, textFormat | swf.TextFormatFlags.VerticalCenter);
 			}
 
 			// the modern frame shows focus itself

@@ -207,6 +207,17 @@ namespace Eto.GtkSharp.Forms.Controls
 			Control.HScrollbar.VisibilityNotifyEvent += Connector.HandleScrollbarVisibilityChanged;
 		}
 
+		public override void SetLayoutDirection(LayoutDirection direction)
+		{
+			var wasRightToLeft = IsRightToLeft;
+			base.SetLayoutDirection(direction);
+			if (IsRightToLeft == wasRightToLeft)
+				return;
+			// start again from the new leading edge, as GTK keeps the current position
+			var adjustment = vp.Hadjustment;
+			adjustment.Value = IsRightToLeft ? adjustment.Upper - adjustment.PageSize : adjustment.Lower;
+		}
+
 		protected new ScrollableConnector Connector => (ScrollableConnector)base.Connector;
 
 		protected override WeakConnector CreateConnector() => new ScrollableConnector();

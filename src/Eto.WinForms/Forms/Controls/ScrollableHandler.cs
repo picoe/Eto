@@ -52,6 +52,27 @@ namespace Eto.WinForms.Forms.Controls
 			{
 				UpdateContentMinimumSize();
 				base.OnLayout(levent);
+				if (Handler.IsRightToLeft)
+					PositionContentRightToLeft();
+			}
+
+			void PositionContentRightToLeft()
+			{
+				var content = Handler.content;
+				// native right padding is the logical start when right-to-left
+				var available = ClientSize.Width - Padding.Horizontal;
+				if (content.Width < available)
+				{
+					var left = ClientSize.Width - Padding.Right - content.Width;
+					if (content.Left != left)
+						content.Left = left;
+				}
+				else if (!Handler.scrollPositionSet && content.Width > 0)
+				{
+					// start scrolled to the leading (right) edge
+					Handler.scrollPositionSet = true;
+					AutoScrollPosition = new sd.Point(content.Width + Padding.Horizontal - ClientSize.Width, -AutoScrollPosition.Y);
+				}
 			}
 
 			// we don't auto size once created, so tell our parent when the content changes our preferred size
@@ -114,8 +135,20 @@ namespace Eto.WinForms.Forms.Controls
     
 		public override Padding Padding
 		{
-			get { return Control.DeviceUnitsToLogical(Control.Padding); }
-			set { Control.Padding = Control.LogicalToDeviceUnits(value); }
+			get { return Control.DeviceUnitsToLogical(Control.Padding, IsRightToLeft); }
+			set { Control.Padding = Control.LogicalToDeviceUnits(value, IsRightToLeft); }
+		}
+
+		protected override void OnLayoutDirectionChanged()
+		{
+			base.OnLayoutDirectionChanged();
+			Control.Padding = Control.Padding.SwapSides();
+			// start again from the leading edge
+			scrollPositionSet = false;
+			Control.AutoScrollPosition = new sd.Point(0, -Control.AutoScrollPosition.Y);
+			if (!IsRightToLeft)
+				content.Left = Control.Padding.Left;
+			Control.PerformLayout();
 		}
 
 		protected override void ResumeControl(bool performLayout = true)
@@ -190,6 +223,8 @@ namespace Eto.WinForms.Forms.Controls
 			}
 		}
 
+		bool scrollPositionSet;
+
 		public ScrollableHandler()
 		{
 			Control = new CustomScrollable
@@ -261,6 +296,7 @@ namespace Eto.WinForms.Forms.Controls
 			get { return new Point(-Control.AutoScrollPosition.X, -Control.AutoScrollPosition.Y); }
 			set
 			{
+				scrollPositionSet = true;
 				Control.AutoScrollPosition = value.ToSD();
 			}
 		}

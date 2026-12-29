@@ -7,6 +7,11 @@ namespace Eto.WinForms
 {
 	public static partial class WinConversions
 	{
+		/// <summary>
+		/// Swaps the left and right padding, as WinForms doesn't mirror padding for right-to-left.
+		/// </summary>
+		public static swf.Padding SwapSides(this swf.Padding padding) => new swf.Padding(padding.Right, padding.Top, padding.Left, padding.Bottom);
+
 
 		public static DialogResult ToEto(this swf.DialogResult result)
 		{

@@ -91,10 +91,23 @@ namespace Eto.GtkSharp.Forms
 #endif
 		}
 
+		Padding padding;
+
 		public virtual Padding Padding
 		{
-			get => contentBox.GetMargin();
-			set => contentBox.SetMargin(value);
+			get => padding;
+			set
+			{
+				padding = value;
+				contentBox.SetMargin(value);
+			}
+		}
+
+		public override void SetLayoutDirection(LayoutDirection direction)
+		{
+			base.SetLayoutDirection(direction);
+			// GTK doesn't swap existing start/end margins when the direction changes
+			contentBox.SetMargin(padding);
 		}
 
 		public Control Content
